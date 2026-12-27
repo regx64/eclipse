@@ -3,7 +3,10 @@ class_name Fx extends Node2D
 var P:=[]; var arcs:=[]; var coins:=[]; var shots:=[]; var add_:Node2D
 func _ready()->void:
 	z_index=20; add_=Node2D.new(); add_child(add_); var m:=CanvasItemMaterial.new(); m.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD; add_.material=m; add_.draw.connect(_draw_add)
-func clear()->void: P=[]; arcs=[]; coins=[]; shots=[]
+func clear()->void:
+	# 아직 날아오던 동전은 방을 나가도 잃지 않는다
+	for q in coins: G.s.coins+=q.n
+	P=[]; arcs=[]; coins=[]; shots=[]
 func burst(at:Vector2,n:int,c:Color,sp:=150.0,kind:="dot",life:=.6,up:=0.0)->void:
 	if P.size()>420: return
 	for i in n:

@@ -244,7 +244,7 @@ func _paint()->void:
 	if hud>0.01 and G.m.pl: _hud()
 	if boss!=null and hud>.01: _bossbar()
 	if area and cur==null and mapv==null: _area()
-	if voice_: var a:float=clamp(min(voice_.t,(voice_.d-voice_.t)*2),0,1); for i in voice_.l.size(): tx(voice_.l[i],W/2,600+i*36,27,Color(1,.90,.80,a),1)
+	if voice_: var a:float=clamp(min(voice_.t,(voice_.d-voice_.t)*2),0,1); for i in voice_.l.size(): tx(voice_.l[i],W/2,66+i*36,28,Color(1,.94,.86,a),1,fb)
 	if pr and hud>.3 and dlg==null and not (area and area[1]!="" and area[2]>.8): _prompt()
 	var y:=150.0
 	for q in toasts: var a:float=clamp(min(q[1]*2,(3.2-q[1])*4),0,1); tx(q[0],W/2,y,21,Color(GOLD,a),1); y+=32
@@ -268,7 +268,7 @@ func _bossbar()->void:
 	var a:=hud; var w:=620.0; var x:=W/2-w/2; var y:=H-52.0; tx(boss[0],W/2,y-14,21,Color(PALE,a),1,fb); cv.draw_rect(Rect2(x-3,y-3,w+6,12),Color(INK,.85*a)); cv.draw_rect(Rect2(x,y,w*bossv,6),Color(1,1,1,.5*a)); cv.draw_rect(Rect2(x,y,w*boss[1],6),Color(.92,.36,.33,a) if not boss.size()>2 else Color(1,.86,.62,a)); cv.draw_line(Vector2(x-14,y+3),Vector2(x-3,y+3),Color(PALE,a),1.5); cv.draw_line(Vector2(x+w+3,y+3),Vector2(x+w+14,y+3),Color(PALE,a),1.5)
 func _area()->void:
 	var a:float=clamp(min(area[2],(area[3]-area[2])*1.6),0,1)
-	if area[1]!="": tx(area[1],W/2,H*.30,50,Color(PALE,a),1,fb); var l:=170*ease(clamp((area[3]-area[2])*1.2,0,1),.4); cv.draw_line(Vector2(W/2-l,H*.30+22),Vector2(W/2+l,H*.30+22),Color(PALE,a*.7),1.4,true); tx(area[0],W/2,H*.30+56,22,Color(DIMC,a),1)
+	if area[1]!="": tx(area[1],W/2,H*.30,50,Color(PALE,a),1,fb); var l:=170*ease(clamp((area[3]-area[2])*1.2,0,1),.4); cv.draw_line(Vector2(W/2-l,H*.30+22),Vector2(W/2+l,H*.30+22),Color(PALE,a*.7),1.4,true); tx(area[0],W/2,H*.30+56,22,Color(PALE,a*.85),1)
 	else: tx(area[0],W-44,H-40,22,Color(PALE,a*.85),2)
 func _prompt()->void:
 	var q:Vector2=G.m.get_viewport().get_canvas_transform()*pr[0]; q.x=clamp(q.x,120,W-120); q.y=clamp(q.y,90,H-60); var s:String=pr[1]; var w:=f.get_string_size(s,0,-1,19).x+34; cv.draw_rect(Rect2(q.x-w/2-10,q.y-22,w+20,32),Color(INK,.72)); cv.draw_rect(Rect2(q.x-w/2-4,q.y-17,22,22),Color(PALE,.9)); tx("E",q.x-w/2+7,q.y,16,INK,1,fb,false); tx(s,q.x-w/2+28,q.y+1,19,PALE)
@@ -303,7 +303,7 @@ func _title()->void:
 	for i in 60: var g:=i*TAU/60+.013*t; var l:=r+16+22*absf(sin(i*2.7+t*.5)); cv.draw_line(c+Vector2.from_angle(g)*r,c+Vector2.from_angle(g)*l,Color(1,.86,.66,.20*a),2.2,true)
 	cv.draw_circle(c,r+2.5,Color(1,.90,.76,a),true,-1,true); cv.draw_circle(c,r,Color(.016,.018,.032),true,-1,true)
 	cv.draw_texture_rect(G.tex("bg/village_near.webp"),Rect2(-120-20*sin(t*.05),H*.30,1540,866),false,Color(.13,.14,.20,a)); cv.draw_rect(Rect2(0,H*.78,W,H*.22),Color(INK,.5*a)); tx("Eclipse",W/2,c.y+22,64,Color(PALE,a),1,fb)
-	if cur and cur.o.get("title",false): tx("잘못 짚은 날짜가 달을 붉게 물들였다",W/2,404,18,Color(DIMC,a),1)
+	if cur and cur.o.get("title",false): tx("잘못 짚은 날짜가 달을 붉게 물들였다",W/2,404,19,Color(PALE,a*.85),1)
 func _date()->void:
 	var k:float=ease(date.k,.4); var r:=Rect2(W/2-300,H/2-160,600,300); cv.draw_rect(Rect2(0,0,W,H),Color(0,0,.01,.35*k)); cv.draw_rect(r,Color(.87,.84,.76,.97*k)); cv.draw_rect(r.grow(-9),Color(.36,.32,.28,.6*k),false,1.4); var ic:=Color(.10,.09,.12,k); tx("관측 기록",W/2,r.position.y+52,24,ic,1,fb,false)
 	for i in 2:

@@ -1,6 +1,6 @@
 class_name Chase extends Node2D
 ## 추격전: 미친 기관차가 뒤에서 온다. 왼쪽 끝까지 달아나면 선로 끝에 처박혀 멈춘다.
-var room; var on:=false; var rig:Rig; var x0:=0.0; var fy:=0.0; var tx:=0.0; var t:=0.0; var done:=false; var v:=0.0; var arm:=true; var gl:Sprite2D
+var room; var on:=false; var rig:Rig; var x0:=0.0; var fy:=0.0; var tx:=0.0; var t:=0.0; var done:=false; var v:=0.0; var arm:=true; var gl:Sprite2D; var far:=9e9
 func setup(e,rm)->void:
 	room=rm; x0=(e.x+1)*24.0; fy=e.f*24.0; rig=Rig.make("train",1.15); rig.position=Vector2(x0+900,fy); rig.visible=false; add_child(rig); z_index=6; gl=Room.glow(rig,Vector2(-150,-90),240,Color(1,.86,.6),.75)
 func _physics_process(dt:float)->void:
@@ -10,7 +10,7 @@ func _physics_process(dt:float)->void:
 	if not on:
 		if not pl.dead and not G.m.busy and pl.position.x<x0-110 and pl.position.x>x0-420 and pl.ground: _go(pl)
 		return
-	t+=dt; var gap:float=rig.position.x-pl.position.x-150; var want:=292.0 if gap>150 else 246.0 if gap>60 else 214.0
+	far=min(far,pl.position.x); t+=dt; var gap:float=rig.position.x-pl.position.x-150; var want:=292.0 if gap>150 else 246.0 if gap>60 else 214.0
 	if gap>620: want=430.0
 	if t<1.3: want=0.0
 	v=move_toward(v,want,dt*420); rig.position.x-=v*dt; rig.train(dt,clamp(v/260,0,1.4)); if t>1.3: G.m.shake(dt*30*clamp(1.0-gap/700,.25,1))
@@ -22,7 +22,10 @@ func _physics_process(dt:float)->void:
 func _go(pl)->void:
 	on=true; t=0.0; v=0; rig.visible=true; rig.position.x=pl.position.x+640; Snd.play("whistle"); Snd.music("chase",.4); G.m.shake(6); G.m.ui.hint("달아나야 한다!",3.0)
 func _again(pl)->void:
+	# 달아난 거리의 삼분의 일마다 다시 시작하는 자리가 있다
+	var back:=x0-130
+	for c in [300.0,188.0]: if far<c*24.0: back=c*24.0
 	pl.inv=0; pl.hurt(1,-1,true); if pl.dead: on=false; return
-	on=false; rig.visible=false; await G.m.blink(func(): pl.position=Vector2(x0-130,fy); pl.vel=Vector2.ZERO; pl.cling=0; pl.stun=0; pl.face=-1)
+	on=false; rig.visible=false; await G.m.blink(func(): pl.position=Vector2(back,fy); pl.vel=Vector2.ZERO; pl.cling=0; pl.stun=0; pl.face=-1)
 	if G.m.pl==pl and not pl.dead: _go(pl)
 func stop_here()->void: pass

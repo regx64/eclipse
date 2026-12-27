@@ -1,7 +1,7 @@
 class_name Boss extends Body
 ## 보스 넷. 공격 하나하나를 순서대로 적은 '생각' 함수(brain)로 움직인다. 붉은 달은 final.gd 에 있다.
 signal tock
-const HP:={lamplighter=150.0,foreman=230.0,ferryman=250.0,mother=330.0}
+const HP:={lamplighter=210.0,foreman=330.0,ferryman=340.0,mother=460.0}
 const NAME:={lamplighter="등불을 켜던 사람",foreman="공장장",ferryman="뱃사공",mother="정연"}
 var k:=""; var hp:=1.0; var mx:=1.0; var rig:Rig; var dir:=-1; var A:=0.0; var B:=0.0; var F:=0.0; var on:=false; var dead:=false; var cd:=0.0; var act:=""; var q:=0.0; var ql:=1.0; var fl:=0.0; var sp:=0.0; var hot:=0.0; var hits:=[]; var gone:=false; var shield:=false; var grav:=1.0; var seq:=0
 func setup(e:Dictionary,rm)->void:
@@ -16,7 +16,7 @@ func tick(t:float)->void: cd=t; await tock
 func do(a:String,t:float)->void: act=a; q=0.0; ql=t; await tick(t)
 func hurtful(t:float,off:Vector2,size:Vector2)->void: hits.append([t,off,size])
 func struck(d:float,_dr:int,_how:String)->bool:
-	if dead or not on or gone: return false
+	if dead or not on or gone or G.m.pl.dead: return false
 	hp-=d; fl=1.0; Snd.play("hit",.8,.85); G.m.fx.burst(mid()+Vector2(-dir*10,0),12,Color(.05,.05,.08),260,"dot",.55); G.m.fx.burst(mid(),5,G.TINT[room.region],190,"spark",.3); G.m.ui.boss=[NAME[k],max(0.0,hp/mx)]
 	if hp<=0: dead=true; act="down"; q=0; ql=1.4; vel.x=0; hits=[]; G.m.fx.shots.clear(); G.m.stop(.22); G.m.shake(14); Snd.play("cry"); G.m.story.boss_down(self)
 	return true

@@ -19,7 +19,10 @@ func _ready()->void:
 	ui=Ui.new(); add_child(ui); story=Story.new(); add_child(story)
 	var t:=""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--test="): t=a.substr(7)
-	if t!="" and ResourceLoader.exists("res://tests/test_%s.gd"%t): var n=load("res://tests/test_%s.gd"%t).new(); n.name="Test"; add_child(n); return
+	if t!="" and ResourceLoader.exists("res://tests/test_%s.gd"%t): 
+		var sc=load("res://tests/test_%s.gd"%t)
+		if sc==null or not sc.can_instantiate(): get_tree().quit(2); return
+		var n=sc.new(); n.name="Test"; add_child(n); return
 	title()
 func title()->void:
 	playing=false; busy=true; clear_room(); stage.clear(); get_tree().paused=false; Engine.time_scale=1.0; Snd.music("title"); ui.open_title(); fade_to(0.0,1.6)

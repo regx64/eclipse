@@ -34,7 +34,9 @@ func see(pl)->bool:
 	for i in n: var p:=mid()+d*float(i)/n; if room.f(int(p.x/24),int(p.y/24))&1: return false
 	return true
 func _physics_process(dt:float)->void:
-	var pl=G.m.pl; var dp:Vector2=pl.position-position; var near:bool=absf(dp.x)<1000 and absf(dp.y)<760
+	var pl=G.m.pl
+	if pl==null: return
+	var dp:Vector2=pl.position-position; var near:bool=absf(dp.x)<1000 and absf(dp.y)<760
 	if not near: return
 	t-=dt; fl=max(0.0,fl-dt*6); kb*=pow(.004,dt); rig.flash(fl*.8); bob+=dt
 	if dead:

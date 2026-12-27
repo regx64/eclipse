@@ -76,7 +76,7 @@ func _physics_process(dt:float)->void:
 			elif tm<=0: queue_free()
 		"lost":
 			gl.position.y=-34+sin(bob*2)*6; if randf()<dt*9: G.m.fx.burst(position+Vector2(randf_range(-14,14),-24),1,Color(.7,.82,1),30,"motes",1.2,30)
-			if pl.box().has_point(position-Vector2(0,20)) or pl.position.distance_to(position)<34: G.m.fx.coin(position-Vector2(0,24),int(G.s.lost.coins)); G.s.lost={}; Snd.play("ok"); G.m.ui.toast("떨어뜨린 동전을 되찾았다"); queue_free()
+			if pl.box().has_point(position-Vector2(0,20)) or pl.position.distance_to(position)<34: G.s.coins+=int(G.s.lost.coins); G.m.ui.coin_t=1.5; G.m.fx.burst(position-Vector2(0,24),26,Color(1,.86,.5),200,"spark",.8); G.s.lost={}; Snd.play("ok"); G.m.ui.toast("떨어뜨린 동전을 되찾았다"); queue_free()
 		"fallfloor":
 			if dr.shut and G.flag("crowbar") and pl.ground and absf(pl.position.x-position.x)<e.w*12-4 and absf(pl.position.y-position.y)<5 and not used: used=true; G.m.story.collapse(self)
 		"steamgate":

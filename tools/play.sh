@@ -1,0 +1,3 @@
+#!/bin/bash
+# 여러 시험 장면을 한꺼번에 찍는다: tools/play.sh 폴더 항목...
+O=$1; shift; mkdir -p $O; export XTRA="--fixed-fps 60"; for w in "$@"; do rm -f $O/${w//:/-}_*.png; $(dirname $0)/run_test.sh play 40 shot --what=$w --out=$O & done | grep -v "WARN\|leaked\|at:\|resources"; wait

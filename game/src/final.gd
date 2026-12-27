@@ -1,7 +1,7 @@
 class_name Final extends Node2D
 ## 붉은 달. 이길 수 있는 상대가 아니다. 은하의 제사가 네 단계를 지날 때까지 버틴다. 눈이 열렸을 때 때리면 제사가 빨라진다.
 signal tock
-var k:="moon"; var room; var rig:Rig; var on:=false; var dead:=false; var A:=0.0; var B:=0.0; var F:=0.0; var ph:=0; var pg:=0.0; var lid:=1.0; var lidw:=1.0; var fl:=0.0; var cd:=0.0; var act:=""; var t:=0.0; var tx:=0.0; var gl:Sprite2D; var sun:=0.0; const DUR:=[34.0,38.0,40.0,42.0]
+var k:="moon"; var room; var rig:Rig; var on:=false; var dead:=false; var A:=0.0; var B:=0.0; var F:=0.0; var ph:=0; var pg:=0.0; var lid:=1.0; var lidw:=1.0; var fl:=0.0; var cd:=0.0; var act:=""; var t:=0.0; var tx:=0.0; var gl:Sprite2D; var sun:=0.0; const DUR:=[26.0,30.0,32.0,34.0]
 var hw:=150.0
 func setup(e,rm)->void:
 	room=rm; A=(e.a+4)*24.0; B=(e.b-4)*24.0; F=(e.y+1)*24.0; position=Vector2((e.x+1)*24.0,F-176); tx=position.x; rig=Rig.make("moon",1.0); add_child(rig); gl=Room.glow(self,Vector2(0,-170),460,Color(1,.25,.22),.5); gl.z_index=-1; z_index=-2; rig.moon(0,Vector2.ZERO,1.0,0)
@@ -12,7 +12,7 @@ func struck(d:float,_f:int,_h:String)->bool:
 	if lid<.5 and lidw<.5: pg+=d*.24; fl=1.0; Snd.play("hit",.9,.6); G.m.fx.burst(eye()+Vector2(0,80),16,Color(1,.5,.45),300,"spark",.5); return true
 	Snd.play("clank",.6,.7); return false
 func intro()->void: G.m.focus=position-Vector2(0,40); G.m.czt=.82; await G.m.story.w(1.0); lidw=0.0; Snd.play("roar",.8,.5); G.m.shake(12); await G.m.story.w(2.0); lidw=1.0; await G.m.story.w(.6)
-func start()->void: on=true; ph=0; pg=0.0; G.m.czt=.86; _line(); brain()
+func start()->void: on=true; G.m.pl.glow.z_index=-1; G.m.pl.glow.modulate=Color(1,.80,.74,.62); ph=0; pg=0.0; G.m.czt=.86; _line(); brain()
 func _line()->void: var q=G.m.story.lines("17",1)[ph]; G.m.ui.voice(q.w,q.t,6.0); Snd.play("bell",.6)
 func tick(s:float)->void: cd=s; await tock
 func _physics_process(dt:float)->void:
