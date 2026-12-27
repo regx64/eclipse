@@ -23,7 +23,7 @@ def base(r):
     return BASE[RAW['rooms'][IDX[r]]['region']]
 BOSS={'L23':'lamplighter','F23':'foreman','W15':'ferryman','A12':'mother','M01':'moon'}
 ASCENT=['A12','A10','A06','A02','L27','L22','L21','L20','L15','L14','L09','V16','V15','V13','V14','O19','O13','O12','O05','O06','O02','O01']
-SPECIAL={'V01':'home','V16':'fall','R01':'chase','O01':'dome'}
+SPECIAL={'V01':'home','R01':'chase','O01':'dome'}
 PAD=14
 NEED={'claw':(C,),'legs':(Lg,),'claw+legs':(C|Lg,),'eye':(E,),'eyeplug':(E|C|Lg,),'back':(B,),'lungs+eye':(U|E,),'armplug':(AR,),'armeyeplug':(AR|E,),'engine':(B|C|Lg,),'back|lungs':(B,U)}
 # ------------------------------------------------------------------ 관문 조각 (가로 통로로 만든다; 0행이 위)
@@ -88,7 +88,7 @@ class Room:
         m=np.zeros((s.H,s.W),bool); m[pad['U']:pad['U']+y1-y0,pad['L']:pad['L']+x1-x0]=LAB[y0:y1,x0:x1]==IDX[rid]+1
         m=nd.binary_opening(m,np.ones((3,3))); l,n=nd.label(m); 
         if n>1: m=l==np.argmax(np.bincount(l.ravel())[1:])+1
-        s.M=nd.binary_fill_holes(m); s.g=np.where(s.M,AIR,SOLID).astype(np.uint8); s.ent=[]; s.lock=np.zeros_like(s.M); s.notes=[]
+        s.M=nd.binary_fill_holes(m); s.g=np.where(s.M,AIR,SOLID).astype(np.uint8); s.ent=[]; s.ch=None; s.lock=np.zeros_like(s.M); s.notes=[]
         for e in s.ex: e['x'],e['y']=int(np.clip(e['p'][0]-s.ox,4,s.W-5)),int(np.clip(e['p'][1]-s.oy,4,s.H-5))
     def fill(s,x0,y0,x1,y1,v,only=None):
         x0,y0,x1,y1=max(x0,1),max(y0,1),min(x1,s.W-1),min(y1,s.H-1)
@@ -172,95 +172,6 @@ class Room:
     # ---- 지역별 내부
     def runs(s,y,minw=6):
         r=s.M[y]; d=np.diff(np.r_[0,r.astype(int),0]); return [(a,b) for a,b in zip(np.where(d==1)[0],np.where(d==-1)[0]) if b-a>=minw]
-    def slab(s,y,x0,x1,t=2,v=SOLID): s.fill(x0,y,x1,y+t,v)
-    def strata(s,gap,t,hole,jit=2,v=SOLID,walls=0):
-        ys=np.where(s.M.any(1))[0]; y=ys[0]+gap+2; r=s.rng; k=r.randint(2)
-        while y<ys[-1]-5:
-            for a,b in s.runs(y,12):
-                n=max(1,int(round((b-a)/46))); c=[a+(b-a)*(i+ (.18 if (k+i)%2 else .82))/n for i in range(n)]; x=a
-                for h in sorted(c):
-                    w=r.randint(*hole); s.slab(y+r.randint(-1,2),x,int(h-w/2),t,v); x=int(h+w/2)
-                s.slab(y,x,b,t,v)
-                if walls:
-                    for _ in range(int((b-a)/walls)):
-                        x=r.randint(a+4,b-4); s.fill(x,y-gap+t,x+2,y,SOLID); s.fill(x,y-5,x+2,y,AIR)
-            y+=gap+r.randint(-jit,jit+1); k+=1
-    def g_village(s):
-        r=s.rng; ys=np.where(s.M.any(1))[0]; H=ys[-1]-ys[0]
-        s.strata(int(np.clip(H/ max(1,round(H/27)),18,30)),3,(8,12),1)
-        # 집: 지붕은 걸어 오를 수 있는 경사, 안은 비어 있다
-        fl=collections.defaultdict(list)
-        for x in range(2,s.W-2):
-            for y in range(4,s.H-2):
-                if s.g[y,x]==SOLID and s.g[y-1,x]==AIR and s.M[y-1,x]: fl[y].append(x)
-        n=0
-        for y,xs in sorted(fl.items(),key=lambda t:-len(t[1])):
-            xs=np.array(xs); 
-            for seg in np.split(xs,np.where(np.diff(xs)>1)[0]+1):
-                a,b=seg[0]+3,seg[-1]-2; x=a+r.randint(0,4)
-                while x+15<b and n<5:
-                    w=r.randint(14,min(24,b-x)+1); h=r.randint(7,11); top=y-h; rh=w//4
-                    zone=(slice(max(top-rh-4,0),y),slice(x-1,x+w+1))
-                    if s.M[zone].all() and (s.g[zone]==AIR).all() and not s.lock[zone].any():
-                        for i in range(w//2+1):
-                            yy=top-min(i//2,rh); s.fill(x+i-1,yy,x+i,yy+1,SOLID); s.fill(x+w-i,yy,x+w-i+1,yy+1,SOLID); s.fill(x+i-1,yy+1,x+i,top+1,SOLID); s.fill(x+w-i,yy+1,x+w-i+1,top+1,SOLID)
-                        s.fill(x,top,x+1,y-5,SOLID); s.fill(x+w-1,top,x+w,y-5,SOLID)
-                        if h>8: s.fill(x+2,y-4,x+w//2,y-3,ONEWAY)
-                        s.ent.append(dict(t='house',x=x,y=y,w=w,h=h)); n+=1; x+=w+r.randint(8,14)
-                    else: x+=3
-    def g_lantern(s): chambers.build(s,'lantern')
-    def g_factory(s):
-        r=s.rng; xs=np.where(s.M.any(0))[0]; ys=np.where(s.M.any(1))[0]; x=xs[0]+r.randint(12,17); k=r.randint(2)
-        while x<xs[-1]-10:
-            w=r.randint(3,6); col=np.where(s.M[:,min(x+1,s.W-1)])[0]
-            if len(col)>20:
-                a,b=col[0],col[-1]+1; L=b-a
-                if k%2: s.fill(x,a+max(8,int(L*r.uniform(.16,.3))),x+w,b,SOLID)
-                else: s.fill(x,a,x+w,b-max(8,int(L*r.uniform(.16,.3))),SOLID)
-                m=a+int(L*r.uniform(.42,.6)); s.fill(x,m,x+w,m+6,AIR)
-            x+=w+r.randint(12,19); k+=1
-        y=ys[0]+r.randint(10,14)
-        while y<ys[-1]-6:
-            for a,b in s.runs(y,8):
-                x=a
-                while x<b-4:
-                    w=r.randint(6,13)
-                    if r.rand()<.62: s.fill(x,y,x+w,y+1,ONEWAY if r.rand()<.8 else SOLID,only=AIR)
-                    x+=w+r.randint(2,6)
-            y+=r.randint(9,13)
-    def g_rail(s):
-        r=s.rng; ys=np.where(s.M.any(1))[0]; H=ys[-1]-ys[0]; lev=max(1,round(H/30)); 
-        for k in range(1,lev): 
-            y=ys[0]+int(H*k/lev)
-            for a,b in s.runs(y,20):
-                h=a+(b-a)*(.12 if k%2 else .85); s.slab(y,a,int(h-5),4); s.slab(y,int(h+5),b,4)
-        # 끊긴 선로 구덩이
-        for a0,b0,y in s.floors(26):
-            x=a0+r.randint(12,20)
-            while x<b0-20:
-                w=r.randint(7,11); z=(slice(y,y+5),slice(x,x+w))
-                if not s.lock[y-3:y+6,x-2:x+w+2].any():
-                    if s.M[y+5:y+7,x:x+w].all(): pass
-                    s.M[z]=True; s.g[z]=AIR; s.g[y+4,x:x+w]=SPIKE; s.g[y+5,x:x+w]=SOLID
-                x+=w+r.randint(22,40)
-            for _ in range((b0-a0)//40):
-                x=r.randint(a0+4,b0-12); s.fill(x,y-r.randint(5,8),x+r.randint(6,12),y-4,ONEWAY,only=AIR) if r.rand()<.5 else s.fill(x,y-3,x+r.randint(5,9),y,SOLID,only=AIR)
-        s.g[(s.g==ONEWAY)&(np.roll(s.g,1,0)==ONEWAY)&~s.lock]=AIR
-    def floors(s,minw=8):
-        out=[]
-        for y in range(4,s.H-2):
-            ok=((s.g[y]&15)==SOLID)&((s.g[y-1]&15)==AIR)&((s.g[y-3]&15)==AIR)&s.M[y-1]; d=np.diff(np.r_[0,ok.astype(int),0])
-            out+=[(a,b,y) for a,b in zip(np.where(d==1)[0],np.where(d==-1)[0]) if b-a>=minw]
-        return out
-    def g_water(s):
-        r=s.rng; n=cv2.resize(r.rand(s.H//9+3,s.W//14+3).astype(np.float32),(s.W,s.H),interpolation=cv2.INTER_CUBIC)
-        d=nd.distance_transform_edt(s.M); k=(n>.72)&s.M&(d>5)&~s.lock; k=nd.binary_opening(k,np.ones((2,4))); s.g[k]=SOLID
-        for y in range(8,s.H-6,11):
-            for a,b in s.runs(y,14):
-                for _ in range(max(1,(b-a)//34)):
-                    x=r.randint(a,b-6); w=r.randint(7,14); yy=y+r.randint(-3,4)
-                    if (s.g[yy-4:yy+1,x:x+w]&15).sum()==0: s.fill(x,yy,x+w,yy+(1 if r.rand()<.5 else 2),ONEWAY if r.rand()<.5 else SOLID)
-        s.g[(s.g==ONEWAY)&(np.roll(s.g,1,0)==ONEWAY)&~s.lock]=AIR
     def flood(s):
         """지역의 아래쪽 절반을 물로 채운다. 가로 출구는 물에 잠기지 않고, 아래쪽 출구는 물막이 관으로 감싼다"""
         ys=np.where(s.M.any(1))[0]; lv=ys[0]+int((ys[-1]-ys[0])*.5)
@@ -278,30 +189,7 @@ class Room:
                 for i in range(1,4): 
                     for q in(slice(a-2-i*3,a-2-i*3+3),slice(b+2+i*3-3,b+2+i*3)):
                         if i==1: s.g[lv-1+i*0,q]=np.where(s.g[lv-1,q]==AIR,ONEWAY,s.g[lv-1,q])
-        w&=~dry; s.g[w]|=WATER
-    def g_observatory(s):
-        r=s.rng; ys=np.where(s.M.any(1))[0]; H=ys[-1]-ys[0]; g=r.randint(13,17); s.strata(g,2,(8,12),1)
-        for a,b,y in s.floors(20):     # 층계
-            if r.rand()<.6:
-                n=r.randint(5,10); x=r.randint(a+2,max(a+3,b-n-4)); d=r.choice([-1,1])
-                for i in range(n): s.fill(x+i,y-(i+1 if d>0 else n-i),x+i+1,y,SOLID,only=AIR)
-                xx=x+n if d>0 else x-6; s.fill(xx,y-n,xx+6,y-n+1,ONEWAY,only=AIR)
-    def g_altar(s):
-        r=s.rng; xs=np.where(s.M.any(0))[0]; c=(xs[0]+xs[-1])//2; s.strata(r.randint(17,22),3,(9,13),1)
-        for off in range(14,(xs[-1]-xs[0])//2-4,r.randint(17,23)):
-            for x in(c-off,c+off):
-                for a,b,y in s.floors(10):
-                    if a+3<x<b-5 and r.rand()<.7: h=r.randint(3,9); s.fill(x,y-h,x+3,y,SOLID,only=AIR)
-        for a,b,y in s.floors(24):
-            if r.rand()<.55:
-                w=r.randint(9,13); x=r.randint(a+5,b-w-4)
-                if not s.lock[y-2:y+7,x-1:x+w+1].any() and s.g[y:y+2,x:x+w].min()==SOLID:
-                    s.M[y:y+5,x:x+w]=True; s.g[y:y+5,x:x+w]=AIR; s.g[y+4,x:x+w]=SPIKE; s.g[y+5,x:x+w]=SOLID; s.g[y,x+w//2-2:x+w//2+2]=CRUMBLE
-    def g_moon(s):
-        r=s.rng
-        for _ in range(s.R['area']//420):
-            x,y=r.randint(4,s.W-14),r.randint(6,s.H-6); w=r.randint(6,13)
-            if s.M[y-3:y+3,x:x+w].all() and (s.g[y-5:y+5,x:x+w]==AIR).all(): s.fill(x,y,x+w,y+r.randint(2,4),SOLID)
+        s.dry=dry; w&=~dry; s.g[w]|=WATER
     # ---- 특별한 방
     def arena(s):
         ys=np.where(s.M.any(1))[0]; best=max(range(ys[0]+20,ys[-1]+1),key=lambda y:s.M[y-16:y].all(0).sum()*1.0+ (y-ys[0])*.25)
@@ -338,8 +226,14 @@ class Room:
         s.fill(rx-10,f-46,rx,f-45,ONEWAY)
         # 달로 가는 장치: 아래 입구로만 들어가고, 안쪽 단은 두 번 뛰어야 오른다
         X=xs[-1]-34; s.fill(X,f-26,xs[-1]+1,f-24,SOLID); s.fill(X,f-24,X+2,f-5,SOLID); s.fill(X+12,f-11,xs[-1]+1,f,SOLID); s.fill(X+12,f-11,X+13,f,SLICK); s.fill(X+2,f-24,X+3,f-5,SLICK); s.engine=[int(X+22),int(f-12)]
-    def g_home(s): s.g_village()
-    def g_fall(s): s.g_village()
+    def g_home(s):
+        """첫 방: 평평한 마당에서 깨어나 오른쪽으로 걷고, 낮은 단을 두 번 뛰어넘어 나간다. 집 지붕을 밟으면 위쪽 다락에 닿는다"""
+        s.ch=[]; s.g[s.M&~s.lock]=SOLID; A=lambda *q: s.fill(*q,AIR); B=lambda *q: s.fill(*q,SOLID)
+        A(17,45,52,56); A(30,40,44,46); A(48,36,112,58); A(60,28,96,37); A(110,45,136,56); A(134,34,162,53); A(142,26,156,35)
+        A(108,25,134,40); B(105,43,112,45); x,w,y=90,18,58; top=50      # 다락, 다락으로 오르는 턱, 집
+        for i in range(w//2+1):
+            for q in(x+i-1,x+w-i): B(q,top-min(i//2,4),q+1,top+1)
+        B(x,top,x+1,y-5); B(x+w-1,top,x+w,y-5); s.ent.append(dict(t='house',x=x,y=y,w=w,h=8)); s.dead=[(124,39)]
     # ---- 검사와 보수
     def reach(s,e,ab,opt=0): return solve(s.g,ab,[e['spawn'][0]],[e['spawn'][1]],opt)
     def hit(s,out,e):
@@ -440,7 +334,7 @@ class Room:
         """어떻게 해도 못 들어가는 빈 곳: 크면 길을 내고, 작으면 메운다"""
         for it in range(8):
             o=np.zeros_like(s.g)
-            for e in s.ex: o|=s.reach(e,ab if it<7 else 63)
+            for e in s.ex: o|=s.reach(e,(ab|(U if getattr(s,'wl',None) else 0)) if it<7 else 63)
             seen=nd.binary_dilation(o>0,np.ones((7,5))); air=s.M&((s.g&15)==AIR)&~s.lock; l,n=nd.label(air); rest=air&~seen
             big=[]
             for i in range(1,n+1):
@@ -458,7 +352,7 @@ class Room:
         for it in range(60):
             o=np.zeros_like(s.g)
             for e in s.ex: o|=s.reach(e,ab)
-            so=np.isin(s.g&15,(SOLID,ONEWAY)); st=s.fitmap(ab)&(np.roll(so,-1,0)|np.roll(np.roll(so,-1,0),-1,1)); st&=~((o&2)>0)&~s.lock&~dead; c=[(b-a,a,b,y) for y in range(4,s.H-2) for a,b in runs1(st[y]) if b-a>=3]
+            so=np.isin(s.g&15,(SOLID,ONEWAY)); st=s.fitmap(ab)&(np.roll(so,-1,0)|np.roll(np.roll(so,-1,0),-1,1)); st&=~((o&2)>0)&~s.lock&~dead; st&=(s.g&WATER)==0; c=[(b-a,a,b,y) for y in range(4,s.H-2) for a,b in runs1(st[y]) if b-a>=3]
             if not c: return
             _,a,b,y=max(c); G=np.zeros_like(s.g); G[y,a:b]=1; p=s.path(o&2,G,ab)
             if p is None or not s.carve(p,RISE-it//25): dead[y,a:b]=True
@@ -492,7 +386,7 @@ class Room:
     def prune(s):
         abs_=sorted({s.ab}|{s.ab|q for e in s.ex if e['gate'] for q in NEED.get(e['gate'],(63,))}); P0,A0=s.state(abs_); r=s.rng
         def fine():
-            P,A=s.state(abs_); return P>=P0 and A>=A0*(.985 if s.reg=='lantern' else .96) and not any(s.stuck(a) for a in abs_)
+            P,A=s.state(abs_); return P>=P0 and A>=A0*(.985 if s.ch else .96) and not any(s.stuck(a) for a in abs_)
         # 방 넓이에 맞춰 넓고 서로 떨어진 것 몇 개만 남기고, 나머지는 길이 끊기지 않는 한 모두 지운다
         # 관문 앞 도움닫기 자리와 아래쪽 문을 덮는 바닥은 남긴다(걷다가 떨어지지 않게)
         held=lambda q: any(q[2]==y and q[0]<b and q[1]>a for a,b,y in s.hold)
@@ -509,7 +403,7 @@ class Room:
         cut(sorted([q for q in L if q not in keep],key=lambda q:(q[2],q[0])))
         so=lambda: np.isin(s.g&15,(SOLID,SLICK))
         for a,b,y in s.plats():       # 바닥에서 가까운 발판은 땅에 붙은 단으로
-            if s.lock[y:y+7,a:b].any() or held((a,b,y)) or s.reg!='lantern': continue
+            if s.lock[y:y+7,a:b].any() or held((a,b,y)) or not s.ch: continue
             q=so()[y+1:y+8,a:b]; 
             if not q.any(0).all() or q.argmax(0).max()>5: continue
             sv=s.g.copy()
@@ -517,7 +411,7 @@ class Room:
             if not fine(): s.g[:]=sv
         for a,b,y in s.plats():       # 벽이 가까우면 벽에 붙은 턱으로 넓힌다
             if s.lock[y,a:b].any() or held((a,b,y)): continue
-            if s.reg=='lantern' and (so()[y+1:y+7,a:b].any()): continue      # 아래가 낮으면 얇은 채로 둔다
+            if s.ch and (so()[y+1:y+7,a:b].any()): continue      # 아래가 낮으면 얇은 채로 둔다
             for x0,x1,t in((a-6,b+6,3),(a-6,b,3),(a,b+6,3),(a-2,b+2,2),(a,b,2)):
                 x0,x1=max(x0,1),min(x1,s.W-1); sl=(slice(y,min(y+t,s.H-1)),slice(x0,x1)); z=s.g[sl]; m=s.M[sl]&~s.lock[sl]&np.isin(z&15,(AIR,ONEWAY)); sv=z.copy()
                 if x1-x0>b-a+4 and not (((s.g[y,x0]&15)==SOLID) or ((s.g[y,x1-1]&15)==SOLID)): continue
@@ -574,28 +468,36 @@ class Room:
         s.carve_exits(); k=SPECIAL.get(s.id)
         if s.id in BOSS: s.arena()
         elif k: getattr(s,'g_'+k)()
-        else: getattr(s,'g_'+s.reg)()
+        else: chambers.build(s,s.reg)
+        ch=s.ch is not None      # 공간과 통로로 만든 방
         if s.reg=='water' and s.id not in BOSS: s.flood()
         if s.id=='V12' : pass
         ab=base(s.id); s.ab=ab; ok=s.repair(ab)
         if s.id=='O01': o=s.reach(s.ex[0] if s.ex[0]['dir']=='D' else s.ex[1],C|Lg); ok=ok and bool((o[s.obs[1]-3:s.obs[1]+1,s.obs[0]-9:s.obs[0]-2]&2).any())
-        if s.id not in BOSS and s.id not in('R01','O01'): s.pockets(ab); s.reg=='lantern' and (s.notches(),s.floors(ab),s.notches()); ok=s.repair(ab) and ok
+        if s.id not in BOSS and s.id not in('R01','O01'): s.pockets(ab); ch and (s.notches(),s.floors(ab),s.notches()); ok=s.repair(ab) and ok
         s.gates=s.check_gates(ab); before=len(s.plats())
         for a in sorted({ab,ab|C,ab|C|Lg,63}): ok=s.unstick(a) and ok
         if s.id!='R01' and s.id not in BOSS: s.prune()      # 추격전 길과 보스 방은 손으로 짠 그대로 둔다
-        if s.reg=='lantern' and s.id not in BOSS: s.notches(); s.pockets(ab)
-        if s.id=='V01': s.slab(65,146,153)      # 첫 방: 동쪽 끝에서 지붕으로 바로 올라가는 디딤돌
+        if ch: s.notches(); s.pockets(ab)
+        if getattr(s,'wl',None):      # 나중에 판 곳에도 물이 찬다
+            w=s.M&((s.g&15)!=SOLID)&~s.dry; w[:s.wl]=False; s.g[w]|=WATER
+        for y in range(4,s.H-2):      # 땅속에 묻힌 발판
+            for a,b in runs1((s.g[y]&15)==ONEWAY):
+                if ((s.g[y-1,a:b]&15)==SOLID).all(): s.g[y,a:b]=SOLID
         for a in s.abs_all():
             if s.stuck(a): ok=s.unstick(a) and ok
         left=[a for a in s.abs_all() if s.stuck(a)]; ok=ok and not left and s.repair(ab)
         if left: s.notes.append(f'갇힘남음 {left[:4]}')
         s.notes.append(f'발판 {before}->{len(s.plats())}'); s.gates=s.check_gates(ab); s.ok=ok; return s
 def make(rid):
+    """규칙을 어기지 않고, 너무 비좁거나 단조롭지 않은 것이 나올 때까지 다시 뽑는다"""
     best=None
-    for seed in range(8):
-        s=Room(rid,seed*977).build(); bad=(not s.ok)*10+sum(not g[-1] for g in s.gates)
+    for seed in range(12):
+        s=Room(rid,seed*977).build(); bad=(not s.ok)*10+sum(not g[-1] for g in s.gates)+.5*(not roomy(s))
+        if s.ch:
+            air=(((s.g&15)==AIR)&s.M).sum()/s.M.sum(); n=s.M.sum()/2600; bad+=max(0,.38-air)*4+max(0,min(3,n)-len(s.ch))*.12
         if best is None or bad<best[0]: best=(bad,s)
-        if bad==0: break
+        if bad<.02: break
     return best[1]
 from content import *
 if __name__=='__main__':

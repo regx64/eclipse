@@ -31,6 +31,24 @@ def spots(s,o,minw=3,head=4):
         for a,b in zip(np.where(d==1)[0],np.where(d==-1)[0]):
             if b-a>=minw: out.append((a,b,y))
     return out
+def holes(s,o,far,r):
+    """비밀 방을 팔 수 있는 벽"""
+    g=k15(s); c=[]
+    for LN,k in((12,0),(9,0),(7,0),(12,1),(9,1),(7,1)):      # k: 몸이 두 칸이라 오른쪽 벽은 한 칸 더 옆에 있기도 하다
+        for a,b,y in spots(s,o,2,4):
+            for sd,x in((1,b+k),(-1,a-1)):
+                x0,x1=(x,x+LN+3) if sd>0 else(x-LN-2,x+1)
+                if x0<2 or x1>s.W-2 or y+4>s.H-2 or y<9: continue
+                if (g[y-5:y+3,x0+(1 if sd>0 else 0):x1-(0 if sd>0 else 1)]==SOLID).all() and (g[y-3:y+1,x]==SOLID).all() and not s.lock[y-4:y+1,x0:x1].any() and far(x,y): c.append((r.rand(),sd,x,y,LN))
+        if c: break
+    return c
+def roomy(s):
+    """비밀 방이 있어야 하는 방에 팔 자리가 있는가"""
+    if s.id not in SECRET: return True
+    o=np.zeros_like(s.g)
+    for e in s.ex: o=o|s.reach(e,s.ab)
+    ek=[tuple(e[k][:2]) for e in s.ex for k in('spawn','in')]
+    return len(holes(s,o,lambda x,y:all(abs(x-a)+abs(y-b)>=5 for a,b in ek),np.random.RandomState(0)))>2
 def fill(s):
     r=np.random.RandomState(IDX[s.id]*7+3); s.ents=[]; s.props=[]; s.asc=[]; used=[]
     ex=s.ex[0]; o=s.reach(ex,s.ab)
@@ -52,10 +70,11 @@ def fill(s):
             print('자리없음',s.id,t); return None
         _,x,y=best; used.append((x,y)); en=dict(t=t,x=int(x),y=int(y),**k); s.ents.append(en); return en
     cx,cy=s.W//2,s.H//2
-    if s.id in MARK: k,x,y=MARK[s.id]; put('save' if k=='save' else 'station',(x-s.ox,y-s.oy),6 if k=='save' else 12)
+    if s.id in MARK:
+        k,x,y=MARK[s.id]; x,y=(s.ox+62,s.oy+57) if s.id=='V01' else (x,y); put('save' if k=='save' else 'station',(x-s.ox,y-s.oy),6 if k=='save' else 12)
     if s.id in ABIL:
         m=RAW['marks'][ABIL[s.id]][0]; put('ability',(m[1]-s.ox,m[2]-s.oy),6,k=ABIL[s.id])
-    if s.id=='V01': put('home',(cx,s.H),6); put('ritetable',(cx+20,s.H),8)
+    if s.id=='V01': put('home',(74,57),6); put('ritetable',(84,57),6)
     if s.id=='V12': put('wellprop',(cx,s.H),6)
     if s.id=='O01':
         s.ents+= [dict(t='puzzle',x=int(s.c),y=int(s.dome_floor-24 if False else top(s,int(s.c)))),dict(t='engine',x=s.engine[0],y=s.engine[1]),dict(t='obsroom',x=int(s.obs[0]+30),y=int(s.obs[1]-1)),dict(t='door',id='obs',x=int(s.obs[0]),y=int(s.obs[1]-1),w=2,h=6)]
@@ -75,13 +94,7 @@ def fill(s):
     if s.id in NOTE: put('note',None,3,k=NOTE[s.id],ex_d=14)
     # 비밀 방
     if s.id in SECRET:
-        gate,item=SECRET[s.id]; c=[]; g=k15(s); ty=BREAK if gate=='arm' else ILLU
-        for a,b,y,LN in [(a,b,y,LN) for LN in(12,9,7) for a,b,y in spots(s,o,2,4)]:
-            if c: break
-            for sd,x in((1,b),(-1,a-1)):
-                x0,x1=(x,x+LN+3) if sd>0 else(x-LN-2,x+1)
-                if x0<2 or x1>s.W-2 or y+4>s.H-2 or y<9: continue
-                if (g[y-5:y+3,x0+(1 if sd>0 else 0):x1-(0 if sd>0 else 1)]==SOLID).all() and (g[y-3:y+1,x]==SOLID).all() and not s.lock[y-4:y+1,x0:x1].any() and far(x,y,5,ek): c.append((r.rand(),sd,x,y,LN))
+        gate,item=SECRET[s.id]; ty=BREAK if gate=='arm' else ILLU; c=holes(s,o,lambda x,y:far(x,y,5,ek),r)
         if c:
             _,sd,x,y,LN=min(c); xs=sorted((x+3*sd,x+LN*sd)); s.g[y-4:y+1,xs[0]:xs[1]+1]=AIR; ds=sorted((x,x+2*sd)); s.g[y-3:y+1,ds[0]:ds[1]+1]=ty; s.M[y-4:y+1,min(xs[0],ds[0]):max(xs[1],ds[1])+1]=True
             s.ents.append(dict(t='secret',k=item,x=int(x+(LN-3)*sd),y=int(y),gate=gate)); used.append((x+8*sd,y))

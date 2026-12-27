@@ -53,7 +53,9 @@ func hitbox()->Rect2:
 func struck(_d,_f,_h)->bool:
 	if used: return false
 	used=true; take(); Snd.play("jar",.7); G.m.fx.burst(position-Vector2(0,16),12,Color(.20,.24,.36),200,"rock",.7,120)
-	if t=="secret": G.m.fx.coin(position-Vector2(0,16),60+int(G.hash2(e.x,e.y))%50); G.m.ui.toast("숨겨 둔 동전 항아리")
+	if t=="secret":      # 막다른 곳에 그냥 놓인 것은 조금, 벽 뒤에 숨은 것은 많이
+		if e.gate=="": G.m.fx.coin(position-Vector2(0,16),10+int(G.hash2(e.x,e.y))%11)
+		else: G.m.fx.coin(position-Vector2(0,16),60+int(G.hash2(e.x,e.y))%50); G.m.ui.toast("숨겨 둔 동전 항아리")
 	elif G.hash2(e.x,e.y)%3: G.m.fx.coin(position-Vector2(0,16),1+G.hash2(e.x,e.y)%4)
 	queue_free(); return false
 func near(pl)->bool:

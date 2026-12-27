@@ -3,8 +3,16 @@
 이웃한 공간은 옆이면 문(통로), 위아래면 구멍으로 잇고, 모든 공간이 이어지게 하되 돌아가는 길을 몇 개 더 낸다."""
 import numpy as np
 from solver import *
-# 지역마다 다른 비율: 칸의 최대/최소 크기, 벽 두께, 바닥 굴곡, 더 내는 길의 비율, 난간 비율, 섬 비율
-STYLE=dict(lantern=dict(big=(66,40),small=(19,17),wall=(2,4),step=3,extra=.30,rail=.6))
+# 지역마다 다른 비율: 칸의 최대/최소 크기, 벽 두께, 바닥 굴곡, 더 내는 길의 비율, 난간 비율
+# asp: 세로로 자르기 시작하는 가로세로비(작으면 높은 갱, 크면 긴 굴)  form: 바닥과 천장의 모양  head: 최소 높이  pas: 옆 통로 높이
+STYLE=dict(lantern=dict(big=(66,40),small=(19,17),wall=(2,4),step=3,extra=.30,rail=.6),
+ village=dict(big=(84,36),small=(23,19),wall=(1,4),step=3,extra=.45,rail=.35,asp=1.9,seg=(13,27),lim=(.6,.85,1.0),head=14,pas=(9,13)),
+ factory=dict(big=(38,74),small=(17,20),wall=(2,5),step=3,extra=.35,rail=.5,asp=.62,lim=(.75,1.0,1.25),isl=9,head=13,pas=(8,12)),
+ rail=dict(big=(170,30),small=(40,19),wall=(2,4),step=2,extra=.40,rail=.4,asp=4.5,seg=(26,46),isl=9,lim=(.7,1.0,1.0),head=14,pas=(9,12)),
+ water=dict(big=(74,48),small=(22,19),wall=(2,5),step=3,extra=.40,rail=.2,asp=1.5,isl=9,head=12,pas=(8,12),form='cave'),
+ observatory=dict(big=(70,44),small=(26,20),wall=(2,4),step=3,extra=.30,rail=.6,asp=1.7,seg=(10,20),head=13,pas=(8,12),isl=9,form='stair'),
+ altar=dict(big=(84,46),small=(30,22),wall=(3,5),step=3,extra=.25,rail=.4,asp=1.6,head=15,pas=(9,13),isl=9,form='vault'),
+ moon=dict(big=(130,80),small=(34,24),wall=(1,3),step=3,extra=.5,rail=0,asp=1.5,head=16,pas=(10,14),form='cave'))
 HEAD=11         # 공간의 천장은 바닥에서 적어도 이만큼
 def split(r,box,M,st,out):
     x0,y0,x1,y1=box; w,h=x1-x0,y1-y0; m=M[y0:y1,x0:x1]
@@ -14,9 +22,9 @@ def split(r,box,M,st,out):
     if len(xs)<12 or len(ys)<11: return
     x0,x1,y0,y1=x0+xs[0],x0+xs[-1]+1,y0+ys[0],y0+ys[-1]+1; w,h=x1-x0,y1-y0
     (bw,bh),(sw,sh)=st['big'],st['small']; cw,ch=w>=2*sw,h>=2*sh
-    lim=r.choice([.5,.75,1.0],p=[.22,.28,.50])
+    lim=r.choice(st.get('lim',(.5,.75,1.0)),p=[.22,.28,.50])
     if not(cw or ch) or (w<=bw*lim and h<=bh*lim): out.append((x0,y0,x1,y1)); return
-    v=cw and (not ch or w/h>1.5*r.uniform(.6,1.5)); f=r.choice([r.uniform(.2,.36),r.uniform(.64,.8),r.uniform(.42,.58)])
+    v=cw and (not ch or w/h>st.get('asp',1.5)*r.uniform(.6,1.5)); f=r.choice([r.uniform(.2,.36),r.uniform(.64,.8),r.uniform(.42,.58)])
     if v: c=x0+int(np.clip(w*f,sw,w-sw)); split(r,(x0,y0,c,y1),M,st,out); split(r,(c,y0,x1,y1),M,st,out)
     else: c=y0+int(np.clip(h*f,sh,h-sh)); split(r,(x0,y0,x1,c),M,st,out); split(r,(x0,c,x1,y1),M,st,out)
 class Ch:
@@ -24,7 +32,7 @@ class Ch:
     def __init__(s,x0,ce,fl,seg): s.x0=x0; s.ce=ce; s.fl=fl; s.seg=seg; s.x1=x0+len(fl); s.links=[]; s.door=0
     def at(s,x): return s.ce[x-s.x0],s.fl[x-s.x0]
 def chamber(r,b,M,st):
-    x0,y0,x1,y1=b; a=lambda: r.randint(st['wall'][0],st['wall'][1]+1)
+    x0,y0,x1,y1=b; HEAD=st.get('head',11); form=st.get('form'); a=lambda: r.randint(st['wall'][0],st['wall'][1]+1)
     x0+=a(); x1-=a(); y0+=a(); y1-=a()+1
     if x1-x0<10 or y1-y0<HEAD: return None
     m=M[y0:y1,x0:x1]; tops=np.full(x1-x0,-1); bots=np.full(x1-x0,-1)
@@ -37,12 +45,15 @@ def chamber(r,b,M,st):
     if e-p<10: return None
     x0,tops,bots=x0+p,tops[p:e],bots[p:e]; n=e-p; H=y1-y0; seg=[]; i=0
     while i<n:
-        w=int(r.randint(7,17)) if n>16 else n
-        if n-i-w<6: w=n-i
+        sg=st.get('seg',(7,17)); w=int(r.randint(*sg)) if n>16 else n
+        if n-i-w<max(6,sg[0]//2): w=n-i
         seg.append([i,i+w]); i+=w
-    k=len(seg); F=[]; C=[]; lift=0
+    if form=='vault' and n>=24:      # 좌우가 맞는 세 단
+        w=max(6,int(n*r.uniform(.18,.28))); seg=[[0,w],[w,n-w],[n-w,n]]
+    k=len(seg); F=[]; C=[]; lift=0; up=int(r.randint(2,st['step']+2))*(1 if r.rand()<.75 else 0) if form=='vault' else 0
     for (i,j) in seg:
         lift=int(np.clip(lift+r.choice([-1,1])*r.randint(1,st['step']+1),0,max(0,min(st['step']+3,(H-HEAD)//2)))) if k>1 else 0
+        if form=='vault' and k==3: lift=0 if i==seg[1][0] else min(up,max(0,H-HEAD))
         t,u=int(tops[i:j].max()),int(bots[i:j].min()); u-=lift
         d=r.randint(0,max(1,min(5,(u-t-HEAD)//3+1))) if u-t>HEAD+3 else 0
         F.append(u); C.append(t+d)
@@ -57,6 +68,23 @@ def chamber(r,b,M,st):
         C[i]=max(min(C[i],F[i]-HEAD),y0-3)
     ce=np.zeros(n,int); fl=np.zeros(n,int)
     for (i,j),f,c in zip(seg,F,C): fl[i:j]=f; ce[i:j]=c
+    if form=='vault' and k==3: fl[:]=np.where((np.arange(n)>=seg[1][0])&(np.arange(n)<seg[1][1]),F[1],min(F[0],F[2])); ce[:]=max(min(C),y0-1)
+    if form in('vault','stair') and n>=20:      # 가운데가 높은 둥근 천장
+        d=int(fl.min()-ce.min()); a=min(9,max(0,d-9)); q=np.abs(np.arange(n)-(n-1)/2)/((n-1)/2); ce=np.maximum(ce,(ce.min()+a*(1-np.sqrt(np.maximum(0,1-q**2.6)))).round().astype(int))
+    if form=='stair':      # 높이가 다른 바닥을 층계로 잇는다
+        for (i,j) in seg[1:]:
+            g=int(fl[i]-fl[i-1])
+            if 2<=abs(g): 
+                for q in range(1,abs(g)):
+                    z=i-q*2 if g<0 else i+(abs(g)-q)*2-2
+                    if g<0: z=slice(max(0,i-q*2),max(0,i-q*2+2)); fl[z]=np.minimum(fl[z],fl[i]+q)
+                    else: z=slice(min(n,i+q*2-2),min(n,i+q*2)); fl[z]=np.minimum(fl[z],fl[i-1]+q)
+    if form=='cave':      # 물결치는 바닥과 천장: 한 칸에 한 단 넘게 바뀌지 않는다
+        def wave(a,lo,am):
+            w=np.interp(np.arange(n),np.arange(0,n+9,7),r.uniform(-am,am,len(np.arange(0,n+9,7)))); a=np.convolve(np.pad(a.astype(float),4,'edge'),np.ones(9)/9,'valid')+w; return a.round().astype(int)
+        f0,c0=fl.copy(),ce.copy(); fl=np.minimum(wave(fl,0,2.2),bots); ce=np.maximum(wave(ce,0,2.8),tops-2)
+        q=np.minimum(np.arange(n),np.arange(n)[::-1]); m=min(5,n//3); fl[:m]=fl[m]; fl[n-m:]=fl[n-m-1]; ce=ce+np.maximum(0,4-q)
+        ce=np.minimum(ce,fl-9)
     return Ch(x0,ce,fl,seg)
 def carve(s,x0,y0,x1,y1): s.fill(x0,y0,x1,y1,AIR)
 def level(c,side,f):
@@ -86,9 +114,9 @@ def build(s,style):
             if q-p>=9:
                 best=[]
                 for x in range(p+1,q-7):
-                    f=a.fl[x-a.x0:x-a.x0+7]; c=b.ce[x-b.x0:x-b.x0+7]; g=c.max()-f.max()
-                    if f.min()==f.max() and 0<=g<=20 and all(M[f.max():c.max()+1,x:x+7].all(1)): 
-                        wall=min(x-b.x0,b.x1-7-x); best.append((g*.6+wall*.35+r.rand()*3,x,int(f.max()),int(c.max())))
+                    f=a.fl[x-a.x0:x-a.x0+7]; c=b.ce[x-b.x0:x-b.x0+7]; g=c.max()-f.min()
+                    if f.max()-f.min()<=(2 if st.get('form')=='cave' else 0) and 0<=g<=20 and all(M[f.min():c.max()+1,x:x+7].all(1)): 
+                        wall=min(x-b.x0,b.x1-7-x); best.append((g*.6+wall*.35+r.rand()*3,x,int(f.min()),int(c.max())))
                 if best: _,x,y0,y1=min(best); E.append((.35+r.rand(),i,j,'v',(x,y0,y1)))
     par=list(range(len(cs)))
     def root(i):
@@ -112,12 +140,12 @@ def build(s,style):
         for i,x in enumerate(range(c.x0,c.x1)): carve(s,x,int(c.ce[i]),x+1,int(c.fl[i]))
     for _,i,j,k,q in use:
         cs[i].links.append(j); cs[j].links.append(i)
-        if k=='h': x0,x1,f=q; carve(s,x0-1,f-int(r.randint(7,11)),x1+1,f)
+        if k=='h': x0,x1,f=q; carve(s,x0-1,f-int(r.randint(*st.get('pas',(7,11)))),x1+1,f)
         else: x,y0,y1=q; carve(s,x,y0,x+7,y1)
     for i,j in tun:
         a,b=sorted((cs[i],cs[j]),key=lambda c:c.fl.max()); cs[i].links.append(j); cs[j].links.append(i)      # a 가 위
         ax=a.x1-1 if b.x0>a.x0 else a.x0; f=int(a.at(ax)[1]); tx=int(np.clip(ax+(5 if b.x0>a.x0 else -5),b.x0+5,b.x1-6)); y1=int(b.at(tx)[1])
-        carve(s,min(ax,tx-3),f-7,max(ax,tx+3)+1,f); carve(s,tx-3,min(f,y1)-7,tx+4,max(f,y1))
+        t=st.get('pas',(7,))[0]; carve(s,min(ax,tx-3),f-t,max(ax,tx+3)+1,f); carve(s,tx-3,min(f,y1)-t,tx+4,max(f,y1))
     # 문턱과 바닥의 차이가 크면 벽 쪽에 계단을 쌓는다
     for _,i,j,k,q in use:
         if k!='h': continue
@@ -138,9 +166,9 @@ def build(s,style):
                 a=x+q*n
                 if not 3<a<s.W-4: break
                 if not s.lock[f-3,a] and (s.g[f-5:f-1,a]==AIR).all(): 
-                    carve(s,min(x,a),f-6,max(x,a)+1,f); z=range(min(x,a)+12,max(x,a)-10,17)
+                    carve(s,min(x,a),f-st.get('pas',(6,))[0],max(x,a)+1,f); z=range(min(x,a)+12,max(x,a)-10,17)
                     if abs(x-a)>30:       # 긴 굴은 천장을 높이고 바닥에 낮은 단을 둔다
-                        for m in z: carve(s,m,f-10,m+9,f-6); s.fill(m+2,f-1,m+7,f,SOLID)
+                        for m in z: carve(s,m,f-11,m+9,f-6); s.fill(m+2,f-1,m+7,f,SOLID)
                     break
         else:
             q=1 if d=='U' else -1; cx=x+1
@@ -148,7 +176,7 @@ def build(s,style):
                 a=y+q*n
                 if not 3<a<s.H-4: break
                 if not s.lock[a,cx] and (s.g[a,cx-3:cx+3]==AIR).all(): carve(s,cx-3,min(y-3,a),cx+3,max(y+3,a)+1); break
-    for c in cs: furnish(s,c,st,r)
+    for c in cs: DECO.get(style,furnish)(s,c,st,r)
     s.dead=[(int((c.x0+c.x1)//2),int(c.fl[len(c.fl)//2]-1)) for c in cs if len(set(c.links))==1 and not any(c.x0-4<=e['in'][0]<=c.x1+4 and c.ce.min()-6<=e['in'][1]<=c.fl.max()+6 for e in s.ex)]
 def furnish(s,c,st,r):
     """넓은 공간에만 하나둘: 벽에 붙은 턱, 가운데 섬, 난간, 낮은 기둥"""
@@ -161,10 +189,10 @@ def furnish(s,c,st,r):
             if r.rand()<.6 and free(x0,y-7,x0+w,f): 
                 for xx in range(x0,x0+w): s.fill(xx,y,xx+1,int(c.at(xx)[1]),SOLID)
                 break
-    want=int(round(n*max(0,h-13)/300)) if n>=20 and h>=17 else 0; put_=[]
+    want=int(round(n*max(0,h-13)/300)) if n>=20 and h>=11+st.get('isl',6) else 0; put_=[]
     for _ in range(60):
         if len(put_)>=min(want,6): break
-        w=int(r.randint(7,14)); x=int(r.randint(c.x0+4,max(c.x0+5,c.x1-w-3))); f=int(c.fl[x-c.x0:x-c.x0+w].min()); y=f-int(r.randint(6,max(7,h-6)))
+        w=int(r.randint(7,14)); x=int(r.randint(c.x0+4,max(c.x0+5,c.x1-w-3))); f=int(c.fl[x-c.x0:x-c.x0+w].min()); lo=st.get('isl',6); y=f-int(r.randint(lo,max(lo+1,h-6)))
         if free(x-3,y-6,x+w+3,y+5) and all(abs(y-b)>=5 and abs(y-b)*1.6+abs(x-a)>=15 for a,b in put_): put(x,y,x+w,2,SOLID); put(x+2,y+2,x+w-2,1,SOLID); put_.append((x,y))
     if h>=16 and n>=16 and r.rand()<st['rail']:
         for _ in range(10):
@@ -174,3 +202,84 @@ def furnish(s,c,st,r):
         for _ in range(8):
             w=int(r.randint(3,6)); x=int(r.randint(c.x0+8,c.x1-w-7)); f=int(c.fl[x-c.x0:x-c.x0+w].min()); g=int(r.randint(2,5))
             if free(x-3,f-g-7,x+w+3,f) and c.fl[x-c.x0:x-c.x0+w].max()==f: put(x,f-g,x+w,g,SOLID); break
+
+# ------------------------------------------------------------------ 지역마다 다른 살림
+def ok(s,c,x0,y0,x1,y1): return x0>=c.x0 and x1<=c.x1 and y0>1 and (s.g[y0:y1,x0:x1]==AIR).all() and not s.lock[y0:y1,x0:x1].any()
+def flats(c,mn):
+    """바닥 높이가 같은 구간"""
+    n=len(c.fl); i=0; out=[]
+    while i<n:
+        j=i
+        while j<n and c.fl[j]==c.fl[i]: j+=1
+        if j-i>=mn: out.append((c.x0+i,c.x0+j,int(c.fl[i])))
+        i=j
+    return out
+def pit(s,x,y,w,d=4,top=None):
+    """가시 구덩이. 아래가 막혀 있을 때만"""
+    if s.lock[y-3:y+d+3,x-2:x+w+2].any() or not (s.g[y:y+d+3,x-1:x+w+1]==SOLID).all() or y+d+4>=s.H: return False
+    s.M[y:y+d+1,x:x+w]=True; s.g[y:y+d+1,x:x+w]=AIR; s.g[y+d,x:x+w]=SPIKE
+    if top: s.g[y,x+w//2-2:x+w//2+2]=top
+    return True
+def d_village(s,c,st,r):
+    """집: 지붕은 걸어 오를 수 있는 경사, 안은 비어 있다"""
+    n=0
+    for a,b,y in flats(c,20):
+        x=a+int(r.randint(2,6))
+        while x+15<b-1 and n<3:
+            w=int(r.randint(14,min(24,b-1-x)+1)); h=int(r.randint(7,10)); rh=w//4; top=y-h
+            if ok(s,c,x-1,top-rh-4,x+w+1,y):
+                for i in range(w//2+1):
+                    yy=top-min(i//2,rh)
+                    for q in(x+i-1,x+w-i): s.fill(q,yy,q+1,top+1,SOLID)
+                s.fill(x,top,x+1,y-5,SOLID); s.fill(x+w-1,top,x+w,y-5,SOLID)
+                s.ent.append(dict(t='house',x=x,y=y,w=w,h=h)); n+=1; x+=w+int(r.randint(12,22))
+            else: x+=4
+    if not n: furnish(s,c,st,r)
+def d_factory(s,c,st,r):
+    """높은 갱에는 양쪽 벽에서 번갈아 나온 두꺼운 턱, 넓은 곳에는 천장에서 내려온 굴뚝"""
+    n=c.x1-c.x0; h=int((c.fl-c.ce).max()); f=int(c.fl.min()); t=int(c.ce.max())
+    if h>=28 and n>=14:
+        sd=int(r.choice([-1,1])); y=f-int(r.randint(9,13))
+        while y>t+9:
+            w=int(np.clip(n*r.uniform(.3,.46),5,14)); x=c.x0 if sd<0 else c.x1-w
+            if ok(s,c,x,y-6,x+w,y+6): s.fill(x,y,x+w,y+3,SOLID)
+            y-=int(r.randint(11,17)); sd=-sd
+    elif n>=30 and h>=15:
+        x=int(r.randint(c.x0+9,c.x1-13)); w=int(r.randint(3,6)); q=int(c.ce[x-c.x0:x-c.x0+w].min()); L=int(np.clip((h-10)*r.uniform(.5,1),0,12))
+        if L>=3 and not s.lock[q:q+L,x:x+w].any(): s.fill(x,q,x+w,q+L,SOLID)
+        furnish(s,c,st,r)
+    else: furnish(s,c,st,r)
+def d_rail(s,c,st,r):
+    """끊긴 선로 구덩이와 멈춘 화차 같은 낮은 상자"""
+    for a,b,y in flats(c,24):
+        x=a+int(r.randint(8,14)); k=int(r.randint(2))
+        while x<b-13:
+            if k%2==0: w=int(r.randint(6,10)); pit(s,x,y,w)
+            else:
+                w=int(r.randint(8,14)); h=int(r.randint(3,5))
+                if x+w<b-4 and ok(s,c,x-1,y-h-7,x+w+1,y): s.fill(x,y-h,x+w,y,SOLID)
+            x+=w+int(r.randint(18,34)); k+=1
+    if (c.fl-c.ce).max()>=18: furnish(s,c,dict(st,rail=.8),r)
+def d_altar(s,c,st,r):
+    """좌우가 맞는 돌기둥, 가운데에는 부서지는 다리가 놓인 구덩이"""
+    n=c.x1-c.x0; h=int((c.fl-c.ce).max()); m=(c.x0+c.x1)//2
+    F=flats(c,16)
+    if not F: return furnish(s,c,st,r)
+    a,b,y=max(F,key=lambda q:q[1]-q[0]); m=(a+b)//2; did=False
+    if b-a>=26 and r.rand()<.55: w=int(r.randint(9,13)); did=pit(s,m-w//2,y,w,4,CRUMBLE)
+    off=int((b-a)*r.uniform(.3,.4))
+    if b-a>=30 and h>=15:
+        g=int(r.randint(3,6))
+        for x in(m-off-1,m+off-2):
+            if ok(s,c,x-1,y-g-7,x+4,y): s.fill(x,y-g,x+3,y,SOLID)
+    if h>=20 and n>=30:      # 기둥 위의 상단
+        w=int(r.randint(9,15)); yy=y-int(r.randint(6,8))
+        if ok(s,c,m-w//2-2,yy-7,m+w//2+3,yy+5): s.fill(m-w//2,yy,m+w//2+1,yy+2,SOLID); s.fill(m-w//2+2,yy+2,m+w//2-1,yy+3,SOLID)
+def d_moon(s,c,st,r):
+    """허공에 뜬 둥근 바위 몇 개"""
+    P=[]
+    for _ in range(60):
+        if len(P)>=(c.x1-c.x0)//24: break
+        w=int(r.randint(8,15)); x=int(r.randint(c.x0+5,max(c.x0+6,c.x1-w-5))); f=int(c.fl[x-c.x0:min(x-c.x0+w,len(c.fl))].min()); y=f-int(r.randint(6,14))
+        if ok(s,c,x-3,y-7,x+w+3,y+6) and all(abs(x-a)>=18 for a,_ in P): s.fill(x,y,x+w,y+2,SOLID); s.fill(x+2,y+2,x+w-2,y+4,SOLID); P.append((x,y))
+DECO=dict(village=d_village,factory=d_factory,rail=d_rail,altar=d_altar,moon=d_moon)

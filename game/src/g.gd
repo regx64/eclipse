@@ -24,7 +24,7 @@ func tex(p:String)->Texture2D:
 	if not _tex.has(p): _tex[p]=load("res://art/"+p)
 	return _tex[p]
 func fresh()->Dictionary:
-	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},time=0.0,deaths=0,notes=[],ver=3}
+	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},time=0.0,deaths=0,notes=[],ver=4}
 func has(a:String)->bool: return (int(s.ab)&AB[a])!=0
 func ab_count()->int:
 	var n:=0
@@ -83,8 +83,8 @@ func load_slot(i:int)->bool:
 	slot=i; s=fresh(); s.merge(d,true); s.ab=int(s.ab); s.coins=int(s.coins); s.hp=int(s.hp); s.maxhp=int(s.maxhp); s.atk=int(s.atk); _upgrade(); return true
 func _upgrade()->void:
 	"""예전 판에서 저장한 게임: 땅 모양이 달라졌으니 그 방의 등불 앞에서 잇고, 떨어뜨린 동전은 돌려준다"""
-	if int(s.ver)>=3: return
-	s.ver=3; s.x=0.0; s.y=0.0; s.coins+=int(s.lost.get("coins",0)); s.lost={}
+	if int(s.ver)>=4: return
+	s.ver=4; s.x=0.0; s.y=0.0; s.coins+=int(s.lost.get("coins",0)); s.lost={}
 func erase(i:int)->void: DirAccess.remove_absolute(path(i))
 func save_opt()->void:
 	var f:=FileAccess.open("user://options.json",FileAccess.WRITE)
@@ -97,7 +97,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="0.5판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="0.6판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
 	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},
