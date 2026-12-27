@@ -85,7 +85,9 @@ func pick(ti:String,items:Array,o:={})->int:
 	cur={t=ti,i=items,s=o.get("sel",0),o=o,k=0.0}; await frame(); await frame(); var rep:=0.0; var acc:=0.0
 	while cur!=null:
 		var dt:=get_process_delta_time(); cur.k=min(1.0,cur.k+dt*5); var n:int=cur.i.size(); var d:=int(hit("down"))-int(hit("up"))
-		if Input.is_action_pressed("down") or Input.is_action_pressed("up"): rep+=dt; if rep>.42: rep-=.09; d=1 if Input.is_action_pressed("down") else -1
+		if Input.is_action_pressed("down") or Input.is_action_pressed("up"):
+			rep+=dt
+			if rep>.42: rep-=.09; d=1 if Input.is_action_pressed("down") else -1
 		else: rep=0.0
 		if wheel!=0: d=signi(wheel)
 		if n>11 and press: acc+=drag.y; if absf(acc)>30: d=-int(sign(acc)); acc=0.0
