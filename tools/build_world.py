@@ -233,7 +233,7 @@ class Room:
         A(108,25,134,40); B(105,43,112,45); x,w,y=90,18,58; top=50      # 다락, 다락으로 오르는 턱, 집
         for i in range(w//2+1):
             for q in(x+i-1,x+w-i): B(q,top-min(i//2,4),q+1,top+1)
-        B(x,top,x+1,y-5); B(x+w-1,top,x+w,y-5); s.ent.append(dict(t='house',x=x,y=y,w=w,h=8)); s.dead=[(124,39)]
+        s.ent.append(dict(t='house',x=x,y=y,w=w,h=8)); s.dead=[(124,39)]
     # ---- 검사와 보수
     def reach(s,e,ab,opt=0): return solve(s.g,ab,[e['spawn'][0]],[e['spawn'][1]],opt)
     def hit(s,out,e):
@@ -356,6 +356,15 @@ class Room:
             if not c: return
             _,a,b,y=max(c); G=np.zeros_like(s.g); G[y,a:b]=1; p=s.path(o&2,G,ab)
             if p is None or not s.carve(p,RISE-it//25): dead[y,a:b]=True
+    def nook(s):
+        """비밀 방을 팔 벽이 없는 얕은 방: 바닥에 계단식 웅덩이를 파서 벽을 만든다"""
+        so=(s.g&15)==SOLID; c=[]
+        for y in range(8,s.H-14):
+            for a,b in runs1(so[y]&((s.g[y-1]&15)==AIR)):
+                for x in range(a+2,b-11):
+                    if so[y:y+9,x-18:x+28].all() and x>20 and x+28<s.W-2 and not s.lock[y-6:y+7,x:x+10].any(): c.append((x,y))
+        if not c: return
+        x,y=c[s.rng.randint(len(c))]; s.open(x,y,x+9,y+3); s.open(x+3,y+3,x+9,y+6)
     def notches(s):
         """한두 칸짜리 좁은 홈과 틈을 메운다"""
         for _ in range(12):
@@ -383,10 +392,14 @@ class Room:
                 o=s.reach(e,ab); A|=o; pairs|={(ab,i,j) for j,t in enumerate(s.ex) if j!=i and s.hit(o,t)}
             area+=int((((A&2)>0)&floor).sum())
         return pairs,area
-    def prune(s):
-        abs_=sorted({s.ab}|{s.ab|q for e in s.ex if e['gate'] for q in NEED.get(e['gate'],(63,))}); P0,A0=s.state(abs_); r=s.rng
+    def judge(s,part):
+        """지금 상태를 기준으로, 바꾼 뒤에도 문끼리 이어지고 갇히는 곳이 없는지 보는 함수"""
+        abs_=sorted({s.ab}|{s.ab|q for e in s.ex if e['gate'] for q in NEED.get(e['gate'],(63,))}); P0,A0=s.state(abs_)
         def fine():
-            P,A=s.state(abs_); return P>=P0 and A>=A0*(.985 if s.ch else .96) and not any(s.stuck(a) for a in abs_)
+            P,A=s.state(abs_); return P>=P0 and A>=A0*part and not any(s.stuck(a) for a in abs_)
+        return fine
+    def prune(s):
+        fine=s.judge(.985 if s.ch else .96)
         # 방 넓이에 맞춰 넓고 서로 떨어진 것 몇 개만 남기고, 나머지는 길이 끊기지 않는 한 모두 지운다
         # 관문 앞 도움닫기 자리와 아래쪽 문을 덮는 바닥은 남긴다(걷다가 떨어지지 않게)
         held=lambda q: any(q[2]==y and q[0]<b and q[1]>a for a,b,y in s.hold)
@@ -478,7 +491,9 @@ class Room:
         s.gates=s.check_gates(ab); before=len(s.plats())
         for a in sorted({ab,ab|C,ab|C|Lg,63}): ok=s.unstick(a) and ok
         if s.id!='R01' and s.id not in BOSS: s.prune()      # 추격전 길과 보스 방은 손으로 짠 그대로 둔다
-        if ch: s.notches(); s.pockets(ab)
+        if ch:
+            s.notches(); s.pockets(ab); roomy(s) or s.nook(); fine=s.judge(.8); keep=roomy(s)
+            chambers.roomier(s,lambda: fine() and (not keep or roomy(s))); s.notches()      # 비밀 방이 들어갈 벽은 남긴다
         if getattr(s,'wl',None):      # 나중에 판 곳에도 물이 찬다
             w=s.M&((s.g&15)!=SOLID)&~s.dry; w[:s.wl]=False; s.g[w]|=WATER
         for y in range(4,s.H-2):      # 땅속에 묻힌 발판

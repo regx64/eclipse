@@ -193,7 +193,14 @@ def one(s):
     m=(LAB==IDX[s.id]+1); x0,y0,x1,y1=s.R['box']; c,_=cv2.findContours(np.pad(m[y0:y1,x0:x1],2).astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE); c=max(c,key=cv2.contourArea); c=cv2.approxPolyDP(c,1.6,True)[:,0]+np.array([x0-2,y0-2])
     ex=[dict(to=e['to'],dir=e['dir'],rect=[int(v) for v in e['rect']],spawn=[int(v) for v in e['spawn']],gate=e['gate'] or '') for e in s.ex]
     from build_world import NAMES
-    d=dict(id=s.id,name=NAMES[s.id],region=s.reg,ab=int(s.ab),ox=int(s.ox),oy=int(s.oy),w=int(s.W),h=int(s.H),g=base64.b64encode(zlib.compress(s.g.tobytes(),9)).decode(),wl=int(getattr(s,'wl',None) or 0),ex=ex,ents=s.ents,asc=s.asc,props=s.props,mix=(s.R['mix'] or {}).get('region',''),poly=[int(v) for v in c.ravel()])
+    # 집: 지붕이 거의 온전하게 남은 것만 벽과 창을 그린다. 그 안에는 배경 집을 겹쳐 세우지 않는다
+    hs=[]
+    for e in s.ent:
+        if e['t']!='house': continue
+        x,y,w,h=e['x'],e['y'],e['w'],e['h']; sl=(s.g[max(0,y-h-w//4-1):y-h+2,x:x+w]&15)==1
+        if sl.any(0).mean()>.85: hs.append([int(x),int(y),int(w),int(h)])
+    s.props=[p for p in s.props if not(p[0] in('cottage','tenement') and any(x-5<p[1]<x+w+5 and y-h-8<p[2]<y+3 for x,y,w,h in hs))]
+    d=dict(house=hs,id=s.id,name=NAMES[s.id],region=s.reg,ab=int(s.ab),ox=int(s.ox),oy=int(s.oy),w=int(s.W),h=int(s.H),g=base64.b64encode(zlib.compress(s.g.tobytes(),9)).decode(),wl=int(getattr(s,'wl',None) or 0),ex=ex,ents=s.ents,asc=s.asc,props=s.props,mix=(s.R['mix'] or {}).get('region',''),poly=[int(v) for v in c.ravel()])
     return d
 def export(rs):
     from multiprocessing import Pool

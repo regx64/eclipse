@@ -15,7 +15,7 @@ func setup(i:String)->void:
 	red=1.0 if G.flag("rescued") and d.asc.size()>0 else .55 if G.flag("rescued") else 0.0
 	if region=="moon": red=0.0
 	sdfi=Image.new(); sdfi.load_png_from_buffer(FileAccess.get_file_as_bytes("res://art/sdf/%s.sdf"%id))
-	_props(); ents=Node2D.new(); add_child(ents); foes=Node2D.new(); foes.z_index=3; add_child(foes); _water(); _terrain()
+	_houses(); _props(); ents=Node2D.new(); add_child(ents); foes=Node2D.new(); foes.z_index=3; add_child(foes); _water(); _terrain()
 	over=Node2D.new(); over.z_index=22; add_child(over)
 func f(cx:int,cy:int)->int: return fl[clampi(cy,0,h-1)*w+clampi(cx,0,w-1)]
 func k(cx:int,cy:int)->int: return g[clampi(cy,0,h-1)*w+clampi(cx,0,w-1)]&15
@@ -50,6 +50,31 @@ func _chunk(par:Node2D,x:int,y:int)->Ops:
 func _reg(x:int,y:int)->String:
 	if mix=="": return region
 	return mix if sdfi.get_pixel(clampi(x*4+2,0,w*4-1),clampi(y*4+2,0,h*4-1)).b>.5 else region
+## 집: 부딪히지 않는 뒷벽·기둥·들보·창. 지붕은 지형이 그린다
+func _houses()->void:
+	if d.get("house",[]).is_empty(): return
+	var n:=Node2D.new(); n.z_index=-21; add_child(n); var gl:=Node2D.new(); gl.z_index=-15; add_child(gl); n.draw.connect(_draw_houses.bind(n))
+	for q in d.house: glow(gl,Vector2(q[0]+q[2]*.5,q[1]-6.0)*S,210,Color(1,.78,.46),.22)
+func _draw_houses(n:Node2D)->void:
+	var t:Color=TINT[region]; var wall:=Color(t.r*.34,t.g*.34,t.b*.42,.86); var ink:=Color(.022,.026,.046); var rim:=Color(.60,.64,.86,.42); var hair:=Color(.60,.64,.86,.13)
+	for q in d.house:
+		var r:=RandomNumberGenerator.new(); r.seed=int(q[0])*31+int(q[1]); var x0:float=(q[0]+.6)*S; var x1:float=(q[0]+q[2]-.6)*S; var y0:float=q[1]*S+4; var ev:float=(q[1]-q[3]+1.6)*S; var c:=(x0+x1)/2; var rg:float=ev-min((q[2]/2.0)/2.0,q[2]/4.0)*S+S*.4
+		n.draw_colored_polygon(PackedVector2Array([Vector2(x0,y0),Vector2(x0,ev),Vector2(c,rg),Vector2(x1,ev),Vector2(x1,y0)]),wall)
+		var x:=x0+26.0      # 널빤지 금
+		while x<x1-12:
+			var u:float=1.0-absf(x-c)/(c-x0); var a:=ev+(rg-ev)*u+16; n.draw_line(Vector2(x,a+r.randf()*40),Vector2(x+r.randf_range(-2,2),y0-r.randf()*50),hair,1.2,true); x+=r.randf_range(22,34)
+		for b in [ev+20.0,y0-S*1.7]: n.draw_line(Vector2(x0,b),Vector2(x1,b+r.randf_range(-3,3)),ink,11 if b<y0-60 else 5,true); n.draw_line(Vector2(x0,b-6 if b<y0-60 else b-3),Vector2(x1,b-6 if b<y0-60 else b-3),hair,1.4,true)
+		for sd in [-1.0,1.0]:
+			var p:float=x0+5 if sd<0 else x1-5
+			n.draw_line(Vector2(p-sd*4,ev+76),Vector2(p-sd*62,ev+22),ink,7,true)      # 버팀목
+			n.draw_colored_polygon(PackedVector2Array([Vector2(p-9,y0),Vector2(p-7,ev-6),Vector2(p+7,ev-6),Vector2(p+9,y0)]),ink); n.draw_line(Vector2(p-8,y0-4),Vector2(p-6.5,ev),rim,1.5,true); n.draw_line(Vector2(p+8,y0-4),Vector2(p+6.5,ev),hair,1.3,true)
+			n.draw_rect(Rect2(p-14,y0-12,28,12),ink); n.draw_line(Vector2(p-14,y0-12),Vector2(p+14,y0-12),rim,1.4,true)
+		var k:=1 if q[2]<17 else 2
+		for i in k:
+			var w0:=Rect2(c+(i-(k-1)/2.0)*S*6-30,y0-S*7.2,60,78); n.draw_rect(w0.grow(7),ink); n.draw_rect(w0,Color(.86,.60,.30,.80)); n.draw_rect(Rect2(w0.position+Vector2(0,40),Vector2(60,38)),Color(.62,.36,.18,.45))
+			for v in [20.0,40.0]: n.draw_line(w0.position+Vector2(v,0),w0.position+Vector2(v,78),ink,3.5,true)
+			for v in [26.0,52.0]: n.draw_line(w0.position+Vector2(0,v),w0.position+Vector2(60,v),ink,3.5,true)
+			n.draw_rect(w0.grow(7),rim,false,1.4); n.draw_rect(Rect2(w0.position+Vector2(-13,84),Vector2(86,7)),ink); n.draw_line(w0.position+Vector2(-13,84),w0.position+Vector2(73,84),rim,1.4,true)
 func _props()->void:
 	var par:=Node2D.new(); par.z_index=-20; add_child(par); var gl:=Node2D.new(); gl.z_index=-15; add_child(gl); var seen:={}
 	for p in d.props:

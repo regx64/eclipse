@@ -2,11 +2,12 @@
 방 모양을 여러 칸으로 나누고(전부 땅으로 채운 뒤) 칸마다 공간 하나를 파낸다. 공간의 바닥과 천장은 계단처럼 높이가 달라진다.
 이웃한 공간은 옆이면 문(통로), 위아래면 구멍으로 잇고, 모든 공간이 이어지게 하되 돌아가는 길을 몇 개 더 낸다."""
 import numpy as np
+from scipy import ndimage as nd
 from solver import *
 # 지역마다 다른 비율: 칸의 최대/최소 크기, 벽 두께, 바닥 굴곡, 더 내는 길의 비율, 난간 비율
 # asp: 세로로 자르기 시작하는 가로세로비(작으면 높은 갱, 크면 긴 굴)  form: 바닥과 천장의 모양  head: 최소 높이  pas: 옆 통로 높이
 STYLE=dict(lantern=dict(big=(66,40),small=(19,17),wall=(2,4),step=3,extra=.30,rail=.6),
- village=dict(big=(84,36),small=(23,19),wall=(1,4),step=3,extra=.45,rail=.35,asp=1.9,seg=(13,27),lim=(.6,.85,1.0),head=14,pas=(9,13)),
+ village=dict(big=(84,36),small=(23,19),wall=(1,4),step=3,extra=.45,rail=.35,asp=1.9,seg=(13,27),lim=(.6,.85,1.0),head=16,pas=(9,13)),
  factory=dict(big=(38,74),small=(17,20),wall=(2,5),step=3,extra=.35,rail=.5,asp=.62,lim=(.75,1.0,1.25),isl=9,head=13,pas=(8,12)),
  rail=dict(big=(170,30),small=(40,19),wall=(2,4),step=2,extra=.40,rail=.4,asp=4.5,seg=(26,46),isl=9,lim=(.7,1.0,1.0),head=14,pas=(9,12)),
  water=dict(big=(74,48),small=(22,19),wall=(2,5),step=3,extra=.40,rail=.2,asp=1.5,isl=9,head=12,pas=(8,12),form='cave'),
@@ -226,12 +227,11 @@ def d_village(s,c,st,r):
     for a,b,y in flats(c,20):
         x=a+int(r.randint(2,6))
         while x+15<b-1 and n<3:
-            w=int(r.randint(14,min(24,b-1-x)+1)); h=int(r.randint(7,10)); rh=w//4; top=y-h
+            w=int(r.randint(14,min(24,b-1-x)+1)); h=int(r.randint(11,13)); rh=w//4; top=y-h
             if ok(s,c,x-1,top-rh-4,x+w+1,y):
-                for i in range(w//2+1):
+                for i in range((w+3)//2):
                     yy=top-min(i//2,rh)
-                    for q in(x+i-1,x+w-i): s.fill(q,yy,q+1,top+1,SOLID)
-                s.fill(x,top,x+1,y-5,SOLID); s.fill(x+w-1,top,x+w,y-5,SOLID)
+                    for q in(x+i-1,x+w-i): s.fill(q,yy,q+1,yy+2,SOLID)
                 s.ent.append(dict(t='house',x=x,y=y,w=w,h=h)); n+=1; x+=w+int(r.randint(12,22))
             else: x+=4
     if not n: furnish(s,c,st,r)
@@ -283,3 +283,66 @@ def d_moon(s,c,st,r):
         w=int(r.randint(8,15)); x=int(r.randint(c.x0+5,max(c.x0+6,c.x1-w-5))); f=int(c.fl[x-c.x0:min(x-c.x0+w,len(c.fl))].min()); y=f-int(r.randint(6,14))
         if ok(s,c,x-3,y-7,x+w+3,y+6) and all(abs(x-a)>=18 for a,_ in P): s.fill(x,y,x+w,y+2,SOLID); s.fill(x+2,y+2,x+w-2,y+4,SOLID); P.append((x,y))
 DECO=dict(village=d_village,factory=d_factory,rail=d_rail,altar=d_altar,moon=d_moon)
+
+# ------------------------------------------------------------------ 머리 위 여유
+ROOM=10      # 제자리에서 끝까지 뛰어도 머리가 닿지 않는 칸 수(몸 셋, 뛰는 높이 여섯, 여유 하나)
+def low(s):
+    """바닥에서 천장까지 ROOM칸이 안 되는 곳은 천장을 파 올린다. 위층 바닥은 두 칸은 남긴다"""
+    k=s.g&15; so=np.isin(k,(SOLID,SLICK)); st=np.isin(k,(SOLID,ONEWAY)); H,W=k.shape; Z=np.zeros((H,W),bool)
+    for x in range(4,W-4):
+        for y in range(ROOM+4,H-3):      # y 는 발이 있는 칸
+            if not st[y+1,x] or so[y,x] or so[y-1,x] or so[y-2,x]: continue
+            c=y
+            while c>y-ROOM and not so[c,x]: c-=1
+            if c<=y-ROOM: continue
+            t=c
+            while t>2 and so[t-1,x]: t-=1      # 덩어리의 윗면
+            lo=max(y-ROOM+1,t+2 if t>2 else 4)
+            if lo<=c: Z[lo:c+1,x]=True
+    Z|=np.roll(Z,1,1)|np.roll(Z,-1,1); Z&=(k==SOLID)&~s.lock
+    # 파고 나서 위에 한 칸짜리 껍질이 남거나 옆방과의 벽이 뚫리는 곳은 그대로 둔다
+    a=~so&~Z
+    Z&=~(np.roll(a,1,0)|np.roll(a,2,0))
+    for y in range(4,H-3):
+        for p,q in runs1(Z[y]):
+            for sd,x in((-1,p),(1,q-1)):
+                n=0
+                while n<3 and (not 0<=x+sd*(n+1)<W or so[y,x+sd*(n+1)]): n+=1
+                if 0<n<2: Z[y,p:q]=False
+    Z&=nd.binary_opening(~so|Z,np.ones((1,5)))      # 좁은 홈은 만들지 않는다
+    Z[:4]=False; l,n=nd.label(Z,np.ones((3,3))); return [l==i for i in range(1,n+1)]
+def thin(s):
+    """머리 위에 낮게 걸린 짧은 턱은 아래에서 뚫고 올라설 수 있는 얇은 발판으로 바꾼다"""
+    k=s.g&15; so=np.isin(k,(SOLID,SLICK)); H,W=k.shape; out=[]
+    for y in range(6,H-6):
+        for a,b in runs1((k[y]==SOLID)&~so[y-1]&~so[y-2]):
+            if not 4<=b-a<=17 or s.lock[y:y+4,a:b].any(): continue
+            t=np.array([next((i for i in range(1,6) if not so[y+i,x]),9) for x in range(a,b)])
+            if t.max()>4: continue
+            near=False      # 아래 바닥이 가까운가
+            for x in range(a,b):
+                f=next((i for i in range(1,ROOM+1) if y+int(t[x-a])-1+i<H and so[y+int(t[x-a])-1+i,x]),99)
+                if 3<f<=ROOM: near=True; break
+            if near: out.append((a,b,y,t))
+    return out
+def roomier(s,fine):
+    def turn(L):
+        if not L: return
+        sv=s.g.copy()
+        for a,b,y,t in L:
+            for x in range(a,b): s.g[y:y+int(t[x-a]),x]&=0xf0
+            s.g[y,a:b]|=ONEWAY
+        if fine(): return
+        s.g[:]=sv
+        if len(L)>1: turn(L[:len(L)//2]); turn(L[len(L)//2:])
+    turn(thin(s))
+    did=[0]
+    def dig(L):
+        if not L: return
+        sv,m=s.g.copy(),s.M.copy(); Z=np.any(L,0); s.M|=Z; s.g[Z]&=0xf0
+        if fine(): did[0]+=len(L); return
+        s.g[:]=sv; s.M[:]=m
+        if len(L)>1: dig(L[:len(L)//2]); dig(L[len(L)//2:])
+    for _ in range(3):
+        did[0]=0; dig(low(s))
+        if not did[0]: break
