@@ -33,7 +33,7 @@ func end()->void: m.busy=false; m.focus=null; m.czt=1.0
 func prologue()->void:
 	Snd.music("",1.0); await m.stage.scene1(self); await m.stage.scene2(self); await m.fade_to(1.0,.6); m.stage.clear()
 func on_start()->void:
-	if not G.flag("began"): G.set_flag("began"); begin(); await w(1.2); begin(); await m.ui.say("성현","어귀로 가자. 동쪽 골목으로 내려가면 된다."); end(); m.ui.hint("왼쪽 아래를 밀어 걷고, 오른쪽 단추로 뛰고 살핀다." if G.touch else "걷기  %s      뛰기  {jump}      대시  {dodge}      살피기  {use}"%("W A S D" if int(G.opt.keys)==1 else "화살표"),9.0)
+	if not G.flag("began"): G.set_flag("began"); begin(); await w(1.2); begin(); await m.ui.say("성현","어귀로 가자. 동쪽 끝에서 지붕을 타고 넘으면 골목이다."); end(); m.ui.hint("왼쪽 아래를 밀어 걷고, 오른쪽 단추로 뛰고 살핀다." if G.touch else "걷기  %s      뛰기  {jump}      대시  {dodge}      살피기  {use}"%("W A S D" if int(G.opt.keys)==1 else "화살표"),9.0)
 func on_room()->void:
 	var id:String=m.room.id
 	if id=="V01" and G.flag("rescued"): pass

@@ -559,6 +559,7 @@ class Room:
         s.gates=s.check_gates(ab); before=len(s.plats())
         for a in sorted({ab,ab|C,ab|C|Lg,63}): ok=s.unstick(a) and ok
         if s.id!='R01' and s.id not in BOSS: s.prune()      # 추격전 길과 보스 방은 손으로 짠 그대로 둔다
+        if s.id=='V01': s.slab(65,146,153)      # 첫 방: 동쪽 끝에서 지붕으로 바로 올라가는 디딤돌
         for a in s.abs_all():
             if s.stuck(a): ok=s.unstick(a) and ok
         left=[a for a in s.abs_all() if s.stuck(a)]; ok=ok and not left and s.repair(ab)
