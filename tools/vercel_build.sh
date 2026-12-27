@@ -1,7 +1,5 @@
 #!/bin/bash
 # Vercel 빌드 서버에서 웹판을 만든다. 저장소를 받아 public/ 에 내보낸다.
-# 테스터용이다. 프로젝트의 Vercel Authentication을 All Deployments로 둔 채로만 쓴다.
-# 다른 설정에서는 대표 주소가 로그인 없이 열린다.
 set -euo pipefail
 V=4.7.2; REPO=https://github.com/regx64/eclipse.git; REF=${ECLIPSE_REF:-development/wonderful-cori-5xxuqb}
 OUT=$PWD/public; W=$(mktemp -d); export HOME=$W/home; T=$HOME/.local/share/godot/export_templates/$V.stable; mkdir -p "$OUT" "$T"

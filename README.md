@@ -6,7 +6,7 @@
 
 - 편집기: `game/project.godot`을 연다. 처음 한 번은 그림을 불러오느라 시간이 걸린다.
 - 빌드: `tools/export.sh`. `build/`에 윈도우, 리눅스, 웹판이 나온다. 내보내기 틀 4.7.2가 있어야 한다.
-- 웹판은 파일을 바로 열면 안 돌아간다. `build/web`에서 `python3 -m http.server 8000`을 켜고 `http://localhost:8000`으로 들어간다. **테스터에게만 보내고 공개로 올리지 않는다.**
+- 웹판은 파일을 바로 열면 안 돌아간다. `build/web`에서 `python3 -m http.server 8000`을 켜고 `http://localhost:8000`으로 들어간다.
 
 | 동작 | 키보드 | 패드 |
 | --- | --- | --- |
@@ -40,8 +40,10 @@
 
 방이 막히지 않는지는 `tools/build_world.py`가 방을 만들 때 능력별로 확인한다.
 
-## 테스터용 웹판 (Vercel)
+## 공개 웹판 (Vercel)
+
+누구나 <https://eclipse-testers.vercel.app> 에서 할 수 있다.
 
 Vercel 프로젝트 `eclipse-testers`가 `tools/vercel_build.sh`로 이 저장소를 받아 웹판을 만든다. 저장소에 올린다고 자동으로 바뀌지는 않으니, 고친 뒤에는 Vercel에서 다시 배포(Redeploy)한다.
 
-접근 보호(Vercel Authentication)는 **All Deployments**로 둔다. 다른 설정에서는 대표 주소가 로그인 없이 열린다. 테스터에게는 배포 화면에서 만든 공유 링크를 준다.
+다시 닫으려면 접근 보호(Vercel Authentication)를 **All Deployments**로 바꾼다.
