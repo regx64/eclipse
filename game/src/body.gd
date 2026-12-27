@@ -1,0 +1,43 @@
+class_name Body extends Node2D
+## 칸 격자 위의 상자 물리. position = 발밑 가운데(px)
+var room; var vel:=Vector2.ZERO; var hw:=14.0; var ht:=66.0; var ground:=false; var wall:=0; var ceil_:=false; var drop:=0.0; var stepper:=false; var lift:=0.0; var ghost:=false
+const S:=24.0
+func box()->Rect2: return Rect2(position.x-hw,position.y-ht,hw*2,ht)
+func mid()->Vector2: return position-Vector2(0,ht*.5)
+func _solid_col(x:float,y0:float,y1:float)->bool:
+	var cx:=int(floor(x/S))
+	for cy in range(int(floor(y0/S)),int(floor(y1/S))+1): if room.f(cx,cy)&1: return true
+	return false
+func move(dt:float)->void:
+	drop=max(0.0,drop-dt); wall=0; ceil_=false
+	var d:=vel*dt; var n:int=max(1,int(ceil(max(absf(d.x),absf(d.y))/14.0))); d/=n; var was:=ground; ground=false
+	for i in n:
+		if d.x!=0.0:
+			var e:float=position.x+d.x+sign(d.x)*hw
+			if not ghost and _solid_col(e,position.y-ht+1,position.y-1):
+				if stepper and (was or ground) and not _solid_col(e,position.y-ht-S+1,position.y-S-1) and not _row(position.y-S-ht+1): position.y-=S; lift=S; position.x+=d.x
+				else:
+					position.x=(floor(e/S)*S-hw-.01) if d.x>0 else (floor(e/S)*S+S+hw+.01); vel.x=0; d.x=0; wall=1 if e>position.x else -1
+			else: position.x+=d.x
+		if d.y<0.0:
+			if not ghost and _row(position.y+d.y-ht): position.y=floor((position.y+d.y-ht)/S)*S+S+ht+.01; vel.y=0; d.y=0; ceil_=true
+			else: position.y+=d.y
+		elif not ghost:
+			var ny:=position.y+d.y; var cy:=int(floor((ny+.5)/S)); var hit:=false
+			for cx in range(int(floor((position.x-hw+1)/S)),int(floor((position.x+hw-1)/S))+1):
+				var q:int=room.f(cx,cy)
+				if q&1 or (q&2 and drop<=0.0 and position.y<=cy*S+1.0): hit=true
+			if hit: position.y=cy*S; vel.y=min(vel.y,0.0); d.y=0; ground=true
+			else: position.y=ny
+		else: position.y+=d.y
+func _row(y:float)->bool:
+	var cy:=int(floor(y/S))
+	for cx in range(int(floor((position.x-hw+1)/S)),int(floor((position.x+hw-1)/S))+1): if room.f(cx,cy)&1: return true
+	return false
+func touch()->int:
+	"""겹친 칸들의 성질을 모은다 (8 가시, 16 물, 32 독기)"""
+	var o:=0
+	for cy in range(int(floor((position.y-ht+4)/S)),int(floor((position.y-3)/S))+1):
+		for cx in range(int(floor((position.x-hw+4)/S)),int(floor((position.x+hw-4)/S))+1): o|=room.f(cx,cy)
+	return o
+func at(dx:float,dy:float)->int: return room.f(int(floor((position.x+dx)/S)),int(floor((position.y+dy)/S)))

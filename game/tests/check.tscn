@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+[sub_resource type="GDScript" id="1"]
+script/source = "extends Node
+func _ready():
+	for f in DirAccess.get_files_at(\"res://src\"):
+		if f.ends_with(\".gd\"): var s=load(\"res://src/\"+f); print(\"CHECK \",f,\" \",s!=null and s.can_instantiate())
+	get_tree().quit()
+"
+[node name="C" type="Node"]
+script = SubResource("1")

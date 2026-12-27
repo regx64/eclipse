@@ -168,7 +168,7 @@ def sdf(s):
     B=(cv2.resize(B,(R.shape[1],R.shape[0]))*255).astype(np.uint8); return np.dstack([R,G,B])
 def one(s):
     from PIL import Image
-    fill(s); Image.fromarray(sdf(s)).save(f'{ROOT}/game/art/sdf/{s.id}.png',optimize=True)
+    fill(s); Image.fromarray(sdf(s)).save(f'{ROOT}/game/art/sdf/{s.id}.sdf','PNG',optimize=True)
     m=(LAB==IDX[s.id]+1); x0,y0,x1,y1=s.R['box']; c,_=cv2.findContours(np.pad(m[y0:y1,x0:x1],2).astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE); c=max(c,key=cv2.contourArea); c=cv2.approxPolyDP(c,1.6,True)[:,0]+np.array([x0-2,y0-2])
     ex=[dict(to=e['to'],dir=e['dir'],rect=[int(v) for v in e['rect']],spawn=[int(v) for v in e['spawn']],gate=e['gate'] or '') for e in s.ex]
     from build_world import NAMES

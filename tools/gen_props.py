@@ -219,7 +219,7 @@ def bed(k): p=P(); box(k,-66,-30,66,-12,p); [k.line([(x,0),(x,-h)],8,K,1,1,1) or
 @prop(84,64,pal_='rail')
 def toolbox(k): p=P(); box(k,-30,-26,30,0,p); k.line(spline([(-14,-26),(-12,-38),(12,-38),(14,-26)]),4,K,1,1,1); k.line([(-34,-26),(34,-26)],3,HI,.8); k.line([(20,-26),(32,-50)],4,HI,.9,1,1)
 def one(n):
-    f,w,h,an,regs,big,pl=PR[n]; use(pl); W,H=w+2*PAD,h+2*PAD; k=Ink(W,H,sum(map(ord,n)),SC); k.c.translate(W/2,H-PAD if an=='floor' else PAD if an=='ceil' else H/2); f(k); put(k.img(),f'{G}/art/props/{n}.webp',90)
+    f,w,h,an,regs,big,pl=PR[n]; use(pl); W,H=w+2*PAD,h+2*PAD; k=Ink(W,H,sum(map(ord,n)),SC); ty=H-PAD if an=='floor' else PAD if an=='ceil' else H/2; k.c.translate(W/2,ty); g0=k.glow; k.glow=lambda x,y,r,*a,**kw:g0(x,y,max(6,min(r,W/2-abs(x),y+ty,H-y-ty)),*a,**kw); f(k); put(k.img(),f'{G}/art/props/{n}.webp',90)
 if __name__=='__main__':
     from multiprocessing import Pool
     os.makedirs(G+'/art/props',exist_ok=True); [os.remove(f'{G}/art/props/{f}') for f in os.listdir(G+'/art/props')]
