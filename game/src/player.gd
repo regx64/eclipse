@@ -1,8 +1,9 @@
 class_name Player extends Body
 ## 유성현. 사람일 때는 걷고 뛰고 휘두르는 것뿐이고, 능력마다 움직임이 하나씩 는다.
-const RUN:=264.0; const G0:=1611.0; const JV:=590.0; const DJ:=535.0; const CAP:=720.0
+const RUN:=325.0; const G0:=1700.0; const FALL:=1.4; const JV:=715.0; const DJ:=640.0; const CAP:=820.0
+const COYOTE:=.165; const BUF:=.13; const CUT:=-150.0; const DODGE:=[640.0,.225,.45]; const DASH:=[1080.0,.255,.54]   # 빠르기, 시간, 다시 쓰기까지
 var rig:Rig; var face:=1; var coyote:=0.0; var buf:=0.0; var djump:=true; var dash_t:=0.0; var dash_cd:=0.0; var airdash:=true; var dash_v:=0.0; var cling:=0; var wj:=0.0; var wjx:=0.0
-var act:=""; var act_t:=0.0; var alen:=0.0; var struck:={}; var inv:=0.0; var stun:=0.0; var dead:=false; var safe:=Vector2.ZERO; var gas_t:=0.0; var lock:=false; var wish:=0.0; var swim:=false; var fell_v:=0.0; var step_t:=0.0; var was_g:=true; var auto:=0.0; var pose:=""; var pk:=0.0; var trail:=[]; var buf_a:=""; var buf_at:=0.0; var glow:Sprite2D; var hidden_bar:=false; var climb_t:=0.0; var hop:=0.0
+var act:=""; var act_t:=0.0; var alen:=0.0; var struck:={}; var inv:=0.0; var stun:=0.0; var dead:=false; var safe:=Vector2.ZERO; var gas_t:=0.0; var lock:=false; var wish:=0.0; var swim:=false; var fell_v:=0.0; var step_t:=0.0; var was_g:=true; var auto:=0.0; var pose:=""; var pk:=0.0; var trail:=[]; var buf_a:=""; var buf_at:=0.0; var glow:Sprite2D; var hidden_bar:=false; var climb_t:=0.0; var hop:=0.0; var buf_d:=0.0; var jt:=0.0; var jumping:=false; var ppos:=Vector2.ZERO; var dash0:=0.0
 func _ready()->void: z_index=5; stepper=true; rig=Rig.make("father",.80); add_child(rig); glow=Room.glow(self,Vector2(0,-40),210,Color(.80,.86,1),.13); glow.z_index=-6; dress()
 func dress()->void: rig.dress(int(G.s.ab),not G.flag("coat_off"),G.flag("crowbar") and not hidden_bar)
 func free_()->bool: return not lock and not dead and stun<=0
@@ -11,8 +12,9 @@ func _physics_process(dt:float)->void:
 	var ab:int=G.s.ab; var ax:=0.0; var ay:=0.0; var fr:=free_()
 	if fr: ax=Input.get_axis("left","right"); ay=Input.get_axis("up","down"); ax=sign(ax) if absf(ax)>.3 else 0.0
 	elif lock and auto!=0.0: ax=auto
-	wish=ax; inv=max(0.0,inv-dt); hop=max(0.0,hop-dt); stun=max(0.0,stun-dt); dash_cd=max(0.0,dash_cd-dt); wj=max(0.0,wj-dt); buf=max(0.0,buf-dt); buf_at=max(0.0,buf_at-dt); coyote=.09 if ground else max(0.0,coyote-dt); lift=max(0.0,lift-dt*170)
-	if fr and Input.is_action_just_pressed("jump"): buf=.11
+	ppos=position; jt+=dt; buf_d=max(0.0,buf_d-dt); wish=ax; inv=max(0.0,inv-dt); hop=max(0.0,hop-dt); stun=max(0.0,stun-dt); dash_cd=max(0.0,dash_cd-dt); wj=max(0.0,wj-dt); buf=max(0.0,buf-dt); buf_at=max(0.0,buf_at-dt); coyote=COYOTE if ground else max(0.0,coyote-dt); lift=max(0.0,lift-dt*170)
+	if fr and Input.is_action_just_pressed("jump"): buf=BUF
+	if fr and Input.is_action_just_pressed("dodge"): buf_d=BUF
 	var tc:=touch(); var wet:=(at(0,-34)&16)!=0; var gas:bool=(tc&32)!=0 and not ab&16
 	if gas:
 		gas_t+=dt; if gas_t>1.1: gas_t=0.0; hurt(1,0,true)
@@ -20,12 +22,15 @@ func _physics_process(dt:float)->void:
 	if ground or cling!=0 or wet: airdash=true; djump=true
 	var sp:=RUN*(1.12 if G.s.shop.has("shoes") else 1.0)*(.35 if gas else 1.0)
 	# ---- 회피와 돌진
-	if fr and Input.is_action_just_pressed("dodge") and dash_cd<=0 and not gas and act=="" and (ground or (ab&2 and airdash)) and (ab&2 or ground):
-		var df:=int(ax) if ax!=0 else (-cling if cling!=0 else face); face=df; cling=0; dash_t=.2 if ab&2 else .2; dash_v=df*(910.0 if ab&2 else 430.0); dash_cd=(.42 if G.s.shop.has("breath") else .62) if ab&2 else .6; inv=max(inv,.22); Snd.play("dash",.7 if ab&2 else .4); if not ground: airdash=false
+	if fr and buf_d>0 and dash_cd<=0 and not gas and (ground or coyote>0 or (ab&2 and airdash)):
+		var D:Array=DASH if ab&2 else DODGE; buf_d=0.0; act=""; jumping=false
+		var df:=int(ax) if ax!=0 else (-cling if cling!=0 else face); face=df; cling=0; dash_t=D[1]; dash0=D[1]; dash_v=df*D[0]; dash_cd=.38 if ab&2 and G.s.shop.has("breath") else D[2]; inv=max(inv,.22); Snd.play("dash",.7 if ab&2 else .4); if not ground: airdash=false
 		if ab&2: G.m.fx.burst(position-Vector2(0,30),8,Color(.8,.85,1),120,"dot",.35)
 	swim=false
+	if dash_t>0 and buf>0 and coyote>0 and not wet and dash0-dash_t>.05:       # 대시하다 바로 뛰기
+		dash_t=0.0; vel.x=clampf(dash_v,-440.0,440.0)
 	if dash_t>0:
-		dash_t-=dt; vel=Vector2(dash_v,0); if dash_t<=0: vel.x=dash_v*.28
+		dash_t-=dt; vel=Vector2(dash_v,0); if dash_t<=0: vel.x=ax*sp if ax!=0 else dash_v*.12
 	elif stun>0: vel.y=min(vel.y+G0*dt,CAP); vel.x*=pow(.05,dt)
 	elif wet and ab&16:
 		swim=true; cling=0; var v:=Vector2(ax,ay); vel=vel.lerp(v.limit_length(1.0)*225,min(1.0,dt*7)); if ax!=0: face=int(ax)
@@ -43,7 +48,7 @@ func _physics_process(dt:float)->void:
 		if vy0>330: Snd.play("land",clamp(vy0/1100,.2,.8)); G.m.fx.burst(position,int(vy0/110),Color(.6,.62,.72,.6),90,"dot",.4)
 	was_g=ground
 	if tc&8 and not G.m.busy: _spike()
-	elif ground and not (tc&56) and not (at(-hw,-6)&8 or at(hw,-6)&8) and at(-hw+2,4)&1 and at(hw-2,4)&1: safe=position
+	elif ground and not (tc&56) and not (at(-hw,-6)&8 or at(hw,-6)&8) and _firm(-hw+2) and _firm(hw-2): safe=position
 	_attack(dt,fr,ay)
 	if ground and absf(vel.x)>60: step_t-=dt*absf(vel.x)/264; if step_t<=0: step_t=.29; Snd.play("step",.20)
 	trail.append([position,face,ground or swim,absf(vel.x)]); if trail.size()>90: trail.pop_front()
@@ -61,19 +66,22 @@ func _dry(dt:float,ax:float,ay:float,sp:float,ab:int,fr:bool)->void:
 		if not lo and not hi or (ground and ay>=0): cling=0
 		elif fr and ax==-cling and buf<=0 : wjx+=dt; if wjx>.14: cling=0; wjx=0
 		else: wjx=0.0
-		if buf>0 and cling!=0: vel=Vector2(-cling*275.0,-JV); wj=.13; face=-cling; cling=0; buf=0; coyote=0; Snd.play("jump",.5)
+		if buf>0 and cling!=0: vel=Vector2(-cling*275.0,-JV); wj=.13; face=-cling; cling=0; buf=0; coyote=0; jumping=true; jt=0.0; Snd.play("jump",.5)
 		return
-	var g:=G0*(1.35 if vel.y>0 else 1.0); vel.y=min(vel.y+g*dt,CAP)
+	var g:=G0*(FALL if vel.y>0 else 1.0); vel.y=min(vel.y+g*dt,CAP)
 	if wj<=0: vel.x=move_toward(vel.x,ax*sp,(3000.0 if ground else 2300.0)*dt)
-	if ax!=0 and act=="" and wj<=0: face=int(ax)
+	if ax!=0 and (act=="" or act_t>.17) and wj<=0: face=int(ax)
 	if buf>0:
 		if fr and ay>.4 and ground and _on_oneway(): drop=.16; buf=0; ground=false; position.y+=2
-		elif coyote>0: vel.y=-JV; jumped=true; buf=0; coyote=0; Snd.play("jump",.45)
-		elif ab&8 and djump: vel.y=-DJ; djump=false; jumped=true; buf=0; Snd.play("djump",.6); G.m.fx.burst(position-Vector2(face*8,40),12,Color(.55,.3,.45),170,"leaf",.6); G.m.fx.ring(position-Vector2(0,20),46,Color(.9,.6,.75),.3)
-	if vel.y<-180 and not Input.is_action_pressed("jump") and fr and not jumped and hop<=0: vel.y=max(vel.y,vel.y*pow(.0004,dt))
+		elif coyote>0: vel.y=-JV; jumped=true; buf=0; coyote=0; jumping=true; jt=0.0; Snd.play("jump",.45)
+		elif ab&8 and djump: vel.y=-DJ; djump=false; jumped=true; buf=0; jumping=true; jt=0.0; Snd.play("djump",.6); G.m.fx.burst(position-Vector2(face*8,40),12,Color(.55,.3,.45),170,"leaf",.6); G.m.fx.ring(position-Vector2(0,20),46,Color(.9,.6,.75),.3)
+	# 키를 떼면 바로 꺾인다: 살짝 누르면 낮게, 끝까지 누르면 높게
+	if vel.y>=0 or hop>0: jumping=false
+	if jumping and jt>=.05 and fr and not Input.is_action_pressed("jump"): vel.y=max(vel.y,CUT); jumping=false
 func _on_oneway()->bool:
 	for dx in[-hw+1,0.0,hw-1]: if at(dx,4)&1: return false
 	return true
+func _firm(dx:float)->bool: var q:=at(dx,4); return q&3!=0 and not q&Room.CRUMB       # 부서지는 발판은 빼고
 func _spike()->void:
 	if dead: return
 	var ok:=hurt(1,0,true)
@@ -82,9 +90,9 @@ func _spike()->void:
 func _attack(dt:float,fr:bool,ay:float)->void:
 	if not G.flag("crowbar") or hidden_bar: return
 	if fr:
-		for a in ["swing","thrust"]: if Input.is_action_just_pressed(a): buf_a=a; buf_at=.14
+		for a in ["swing","thrust"]: if Input.is_action_just_pressed(a): buf_a=a; buf_at=.2
 	if act=="" and buf_at>0 and fr and dash_t<=0 and cling==0:
-		act="thrust" if buf_a=="thrust" else ("up" if ay<-.4 else "swing"); act_t=0.0; alen={swing=.30,up=.30,thrust=.40}[act]; struck={}; buf_at=0; Snd.play("thrust" if act=="thrust" else "swing",.55)
+		act="thrust" if buf_a=="thrust" else ("up" if ay<-.4 else "swing"); act_t=0.0; alen={swing=.28,up=.28,thrust=.36}[act]; struck={}; buf_at=0; Snd.play("thrust" if act=="thrust" else "swing",.55)
 		if wish!=0: face=int(wish)
 	if act=="": return
 	var a0:=.055 if act!="thrust" else .11; var a1:=.17 if act!="thrust" else .24; var bf:=act_t; act_t+=dt
@@ -115,8 +123,11 @@ func hurt(n:int,dir:float,raw:=false)->bool:
 	return true
 func die()->void: dead=true; vel=Vector2(0,-120); Snd.play("die"); G.m.on_death()
 func heal(n:int)->void: G.s.hp=min(G.s.hp+n,G.s.maxhp)
+## 물리는 1초에 60번만 돈다. 그 사이를 이어 그려서 떨리지 않게 한다
+func vis()->Vector2: return position if ppos.distance_squared_to(position)>3600.0 or get_tree().paused else ppos.lerp(position,Engine.get_physics_interpolation_fraction())
+func _process(_d:float)->void: rig.position=vis()-position+Vector2(0,lift)
 func _anim(dt:float,ax:float)->void:
-	rig.turn(face); rig.position.y=lift; var sp:float=clamp(absf(vel.x)/RUN,0,1.2)
+	rig.turn(face); var sp:float=clamp(absf(vel.x)/RUN,0,1.2)
 	if dead: pk=min(1.0,pk+dt*1.6); rig.walk(dt,0,false,0,"down",ease(pk,.5))
 	elif pose!="": rig.walk(dt,0,false,0,pose,min(1.0,pk)); pk+=dt*1.7
 	elif stun>0: rig.walk(dt,0,false,0,"hurt",0)

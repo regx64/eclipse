@@ -3,7 +3,7 @@ extends Node
 const Z:=1.2; const VW:=1280.0/Z; const VH:=720.0/Z
 var bgl:CanvasLayer; var bg:ColorRect; var world:Node2D; var cam:Camera2D; var room:Room; var pl:Player; var fx:Fx; var ui:Ui; var story:Story; var stage:Stage; var fgl:Node2D; var fade:ColorRect; var post:ColorRect; var eun:Follower; var motes:Node2D
 var busy:=false: set=_busy
-var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var ext_ok:=false; var fg:=[]; var mt:=[]; var white:=0.0
+var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var fg:=[]; var mt:=[]; var white:=0.0
 func _busy(v:bool)->void:
 	busy=v
 	if pl: pl.lock=v; pl.auto=0.0
@@ -69,7 +69,7 @@ func enter(id:String,e,at=null)->void:
 		elif e.dir=="R": pl.face=-1
 		elif e.dir=="U": pl.vel.y=60
 	populate(); story.on_room(); _bg(); cpos=pl.position-Vector2(0,60); _cam(0.0,true); ext_ok=false
-	if not G.s.seen.has(id): G.s.seen[id]="0".repeat(_bw()*_bh())
+	if not G.s.seen.has(id) or G.s.seen[id].length()!=_bw()*_bh(): G.s.seen[id]="0".repeat(_bw()*_bh())
 	_seen(); ui.enter_room(room.d,old); Snd.music(music_for()); trans=false; fade_to(0.0,.4)
 	await get_tree().physics_frame
 func music_for()->String:
@@ -132,7 +132,10 @@ func _draw_motes()->void:
 	var c:=cam.get_screen_center_position(); var col:Color=G.TINT[room.region] if room.red<.8 else Color(1,.4,.36)
 	for q in mt: var p:=Vector2(fposmod(q[0].x-c.x*q[1]*.9,1400)-60,fposmod(q[0].y-c.y*q[1]*.9,800)-40); var r:float=3.0+5.0*q[1]; motes.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(r,r),Vector2(r,r)*2),false,Color(col.r,col.g,col.b,.34*q[1]*(.6+.4*sin(q[2]+Time.get_ticks_msec()*.001))))
 func _cam(dt:float,snap:=false)->void:
-	var tgt:Vector2=pl.position-Vector2(-pl.face*46,64)
+	# 달리는 쪽 앞을 넉넉히 보여 준다
+	var free:bool=focus==null and not (boss and boss.on) and not (chase and chase.on); lead=lerp(lead,float(pl.face)*(60.0+55.0*clampf(absf(pl.vel.x)/325.0,0,1)),1-exp(-dt*3.2)) if not snap else pl.face*60.0
+	var tgt:Vector2=(pl.position if snap else pl.vis())-Vector2(-lead,64); crate=move_toward(crate,14.0,dt*12) if free else 4.0
+	if free and not pl.ground and pl.vel.y>500: tgt.y+=min((pl.vel.y-500)*.28,80)
 	if pl.free_() and pl.ground and absf(pl.vel.x)<10:
 		var ay:=Input.get_axis("up","down"); lookt=lookt+dt if absf(ay)>.5 else 0.0
 		if lookt>.45: tgt.y+=ay*170
@@ -142,7 +145,7 @@ func _cam(dt:float,snap:=false)->void:
 	if chase and chase.on: tgt.x=pl.position.x-120
 	cz=lerp(cz,czt,min(1.0,dt*3)) if not snap else czt; var hv:=Vector2(VW,VH)/2/cz
 	if snap: cpos=tgt
-	else: cpos.x=lerp(cpos.x,tgt.x,1-exp(-dt*5.5)); cpos.y=lerp(cpos.y,tgt.y,1-exp(-dt*(4.0 if absf(tgt.y-cpos.y)<190 else 9.0)))
+	else: cpos.x=lerp(cpos.x,tgt.x,1-exp(-dt*(crate if free else 5.5))); cpos.y=lerp(cpos.y,tgt.y,1-exp(-dt*(minf(crate,7.0 if pl.ground or pl.vel.y>0 else 4.5) if absf(tgt.y-cpos.y)<170 else 10.0)))
 	cpos.x=clamp(cpos.x,min(hv.x,room.w*12.0),max(room.w*24-hv.x,room.w*12.0)); cpos.y=clamp(cpos.y,min(hv.y,room.h*12.0),max(room.h*24-hv.y,room.h*12.0))
 	shk=max(0.0,shk-dt*26); cam.zoom=Vector2(Z,Z)*cz; cam.position=cpos+Vector2(randf_range(-shk,shk),randf_range(-shk,shk))*.7*float(G.opt.shake); cam.force_update_scroll()
 func _physics_process(dt:float)->void:
@@ -160,6 +163,7 @@ func _exits()->void:
 			"U": on=b.position.y<r.position.y+26 and pl.position.x>r.position.x-20 and pl.position.x<r.end.x+20
 			"D": on=pl.position.y>r.position.y+20 and pl.position.x>r.position.x-20 and pl.position.x<r.end.x+20
 		if on: hit=i
+		if e.dir=="D" and pl.ground and not busy and pl.position.x>r.position.x and pl.position.x<r.end.x and pl.at(0,4)&3==2 and not G.flag("h_drop"): G.set_flag("h_drop"); ui.hint("아래로 가는 길이다.   아래로 밀며 뛰면 내려간다." if G.touch else "아래로 가는 길이다.   {down}를 누른 채 뛰기({jump})를 누르면 내려간다.",8.0)
 	if hit==null: ext_ok=true; return
 	if not ext_ok or busy: return
 	var e=room.d.ex[hit]; var msg=story.blocked(e)

@@ -8,6 +8,10 @@ func k(a:String,d:bool)->void:
 func still()->void:
 	for a in ["left","right","jump","swing","thrust","dodge"]: k(a,false)
 	await f(60)
+static func plain(R)->void:
+	"""아무것도 없는 넓은 바닥"""
+	for c in R.foes.get_children()+R.ents.get_children(): c.queue_free()
+	R.fl.fill(0); R.d=R.d.duplicate(); R.d.ex=[]; for y in range(60,63): for x in R.w: R.fl[y*R.w+x]=5
 func hop(hold:int)->void:
 	var y0:float=p.position.y; var top:=0.0; var n:=0; var apex:=0; k("jump",true); await f(1)
 	while n<200:
@@ -16,7 +20,7 @@ func hop(hold:int)->void:
 		if p.ground and n>5: break
 	print("점프 ",hold,"프레임 누름: 높이 ",snapped(top/24,.01),"칸 꼭대기 ",apex,"f 착지 ",n,"f"); k("jump",false); await f(30)
 func _ready()->void:
-	m=G.m; G.s=G.fresh(); G.set_flag("began"); G.set_flag("crowbar"); m.playing=true; m.busy=false; m.fade.color.a=0; await m.enter("V01",null,Vector2(75*24,70*24)); p=m.pl; await still()
+	m=G.m; G.s=G.fresh(); G.set_flag("began"); G.set_flag("crowbar"); m.playing=true; m.busy=false; m.fade.color.a=0; await m.enter("V01",null); p=m.pl; plain(m.room); p.position=Vector2(60*24,60*24); await still()
 	var n:=0; k("right",true); while absf(p.vel.x)<263 and n<100: await f(1); n+=1
 	print("최고 속도까지 ",n,"f  속도 ",p.vel.x); await f(20); print("달릴 때 화면 뒤처짐 ",snapped(p.position.x-m.cpos.x,.1),"px"); k("right",false); n=0; var x:float=p.position.x
 	while absf(p.vel.x)>1 and n<100: await f(1); n+=1

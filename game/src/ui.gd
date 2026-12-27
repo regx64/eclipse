@@ -26,6 +26,9 @@ func _input(e:InputEvent)->void:
 			MOUSE_BUTTON_WHEEL_DOWN: wheel+=int(e.pressed)
 func clear_()->bool: return cur==null and mapv==null and note_==null and dlg==null and date==null and cred==null
 func hit(a:String)->bool: return Input.is_action_just_pressed(a)
+func use_()->bool:
+	"""가만히 서서 위를 눌러도 살핀다"""
+	return hit("use") or (hit("up") and G.m.pl.ground and G.m.pl.act=="" and G.m.pl.dash_t<=0 and absf(G.m.pl.vel.x)<330 and not (G.m.pl.stun>0))
 func ok()->bool: return hit("use") or hit("jump") or hit("swing")
 func back()->bool: return hit("pause") or hit("dodge") or hit("thrust")
 func close()->void: cur=null; mapv=null; note_=null; titl=0.0
@@ -136,21 +139,24 @@ func slots(fresh:bool)->int:
 	return await pick("어느 자리에 기록할까요" if fresh else "어느 기록을 이을까요",it)
 func options()->void:
 	var bar:=func(v): return "■".repeat(int(round(v*10)))+"□".repeat(10-int(round(v*10)))
-	var mk:=func(): return [{t="음악",p=bar.call(G.opt.music)},{t="효과음",p=bar.call(G.opt.sfx)},{t="화면 흔들림",p=bar.call(G.opt.shake)},{t="전체 화면",p="켬" if G.opt.full else "끔"},{t="조작 보기"},{t="돌아가기"}]
+	var mk:=func(): return [{t="음악",p=bar.call(G.opt.music)},{t="효과음",p=bar.call(G.opt.sfx)},{t="화면 흔들림",p=bar.call(G.opt.shake)},{t="전체 화면",p="켬" if G.opt.full else "끔"},{t="자판 배치",p=["화살표식","WASD식"][int(G.opt.keys)]},{t="조작 보기"},{t="돌아가기"}]
 	var side:=func(i,e):
 		if i<3: var k:String=["music","sfx","shake"][i]; G.opt[k]=clamp(snappedf(G.opt[k]+e*.1,.1),0.0,1.0)
 		elif i==3: G.opt.full=not G.opt.full
+		elif i==4: G.opt.keys=1-int(G.opt.keys)
 		G.save_opt(); cur.i=mk.call()
 	var s:=0
 	if OS.has_feature("web"): G.opt.full=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
 	while true:
 		s=await pick("설정",mk.call(),{side=side,sel=s,foot="왼쪽과 오른쪽으로 조절하거나 막대를 누른다"})
-		if s<0 or s==5: return
+		if s<0 or s==6: return
 		if s==3: G.opt.full=not G.opt.full; G.save_opt()
-		if s==4: await controls()
+		if s==4: G.opt.keys=1-int(G.opt.keys); G.save_opt()
+		if s==5: await controls()
 func controls()->void:
-	if G.touch: await read("조작","왼쪽 아래를 밀면 그쪽으로 걷는다. 벽과 물에서는 위아래로도 움직인다.\n아래로 밀며 뛰면 발판에서 내려간다.\n위로 밀며 휘두르면 위를 친다.\n오른쪽 단추로 뛰고, 휘두르고, 찌르고, 피하고, 살핀다.\n오른쪽 위에 지도와 멈춤이 있다.\n \n글과 메뉴는 화면을 누르면 넘어간다."); return
-	await read("조작","걷기   화살표 또는 A D\n뛰기   스페이스 또는 Z     (아래를 누르고 뛰면 발판에서 내려간다)\n휘두르기   X 또는 J     (위를 누르면 위로)\n찌르기   C 또는 K\n피하기   Shift 또는 L\n살피기, 말 걸기   E 또는 Enter\n지도   Tab 또는 M\n멈춤   Esc 또는 P\n \n게임패드도 쓸 수 있다. A 뛰기, X 휘두르기, Y 찌르기, RB 피하기, B 살피기")
+	if G.touch: await read("조작","왼쪽 아래를 밀면 그쪽으로 걷는다. 벽과 물에서는 위아래로도 움직인다.\n아래로 밀며 뛰면 발판에서 내려간다.\n위로 밀며 휘두르면 위를 친다.\n오른쪽 단추로 뛰고, 휘두르고, 찌르고, 대시하고, 살핀다.\n오른쪽 위에 지도와 멈춤이 있다.\n \n글과 메뉴는 화면을 누르면 넘어간다."); return
+	var a:=["화살표","Z 또는 스페이스","X 또는 J","A 또는 V","C 또는 Shift","위 화살표, E, Enter"] if int(G.opt.keys)==0 else ["W A S D","스페이스 또는 Z","J 또는 X","K 또는 V","L 또는 Shift","W, E, Enter"]
+	await read("조작","걷기   %s\n뛰기   %s     (짧게 누르면 낮게, 길게 누르면 높게)\n발판에서 내려가기   아래를 누르고 뛰기\n휘두르기   %s     (위를 누르면 위로)\n찌르기   %s\n대시   %s\n살피기, 말 걸기   %s\n지도   Tab 또는 M\n멈춤   Esc 또는 P\n \n게임패드도 쓸 수 있다. A 뛰기, X 휘두르기, Y 찌르기, RB 대시, B 살피기\n자판 배치는 설정에서 바꾼다."%a)
 func pause_menu()->void:
 	G.m.pause(true); var s:=0
 	while true:
@@ -280,9 +286,9 @@ func _process(dt:float)->void:
 			for e in m.room.ents.get_children():
 				if not (e is Ent): continue
 				if e.t=="puzzle":
-					var i:int=e.puzzle_near(m.pl); if i>=0: pr=[e.position+Vector2(e.LX[i],-96),["해 원판을 돌린다","달 원판을 돌린다","교점을 돌린다"][i]]; if hit("use"): e.turn_dial(i)
+					var i:int=e.puzzle_near(m.pl); if i>=0: pr=[e.position+Vector2(e.LX[i],-96),["해 원판을 돌린다","달 원판을 돌린다","교점을 돌린다"][i]]; if use_(): e.turn_dial(i)
 				elif e.near(m.pl): var d:float=absf(e.position.x-m.pl.position.x); if d<bd: bd=d; best=e
-			if best!=null and pr==null: pr=[best.position+Vector2(0,{save=-150,station=-160,shop=-150,npc=-100,engine=-200,door=-160,cage=-150}.get(best.t,-58)),best.pr]; if hit("use") and m.pl.ground: best.use()
+			if best!=null and pr==null: pr=[best.position+Vector2(0,{save=-150,station=-160,shop=-150,npc=-100,engine=-200,door=-160,cage=-150}.get(best.t,-58)),best.pr]; if use_() and m.pl.ground: best.use()
 		if hit("pause"): pause_menu()
 		elif hit("map"): m.pause(true); map_()
 	tap=false; rtap=false; wheel=0; hov=false; drag=Vector2.ZERO; cv.queue_redraw()
@@ -320,7 +326,8 @@ func _area()->void:
 	else: tx(area[0],W-44,H-40,22,Color(PALE,a*.85),2)
 func _prompt()->void:
 	var q:Vector2=G.m.get_viewport().get_canvas_transform()*pr[0]; q.x=clamp(q.x,120,W-120); q.y=clamp(q.y,90,H-60); var s:String=pr[1]; var w:=f.get_string_size(s,0,-1,19).x+34; cv.draw_rect(Rect2(q.x-w/2-10,q.y-22,w+20,32),Color(INK,.72)); cv.draw_rect(Rect2(q.x-w/2-4,q.y-17,22,22),Color(PALE,.9)); if G.touch: cv.draw_circle(Vector2(q.x-w/2+7,q.y-6),5,INK)
-	else: tx("E",q.x-w/2+7,q.y,16,INK,1,fb,false)
+	elif int(G.opt.keys)==1: tx("W",q.x-w/2+7,q.y,15,INK,1,fb,false)
+	else: var ar:=Vector2(q.x-w/2+7,q.y-6); cv.draw_line(ar+Vector2(0,7),ar+Vector2(0,-5),INK,2.4,true); cv.draw_polyline([ar+Vector2(-5,-1),ar+Vector2(0,-7),ar+Vector2(5,-1)],INK,2.4,true)
 	tx(s,q.x-w/2+28,q.y+1,19,PALE)
 func _panel(r:Rect2,a:=1.0)->void:
 	cv.draw_rect(r,Color(INK,.93*a)); cv.draw_rect(r.grow(-7),Color(.74,.78,.90,.30*a),false,1.2)

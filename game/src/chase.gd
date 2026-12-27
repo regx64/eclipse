@@ -10,7 +10,7 @@ func _physics_process(dt:float)->void:
 	if not on:
 		if not pl.dead and not G.m.busy and pl.position.x<x0-110 and pl.position.x>x0-420 and pl.ground: _go(pl)
 		return
-	far=min(far,pl.position.x); t+=dt; var gap:float=rig.position.x-pl.position.x-150; var want:=292.0 if gap>150 else 246.0 if gap>60 else 214.0
+	far=min(far,pl.position.x); t+=dt; var gap:float=rig.position.x-pl.position.x-150; var want:=360.0 if gap>150 else 303.0 if gap>60 else 263.0
 	if gap>620: want=430.0
 	if t<1.3: want=0.0
 	v=move_toward(v,want,dt*420); rig.position.x-=v*dt; rig.train(dt,clamp(v/260,0,1.4)); if t>1.3: G.m.shake(dt*30*clamp(1.0-gap/700,.25,1))

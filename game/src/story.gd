@@ -33,7 +33,7 @@ func end()->void: m.busy=false; m.focus=null; m.czt=1.0
 func prologue()->void:
 	Snd.music("",1.0); await m.stage.scene1(self); await m.stage.scene2(self); await m.fade_to(1.0,.6); m.stage.clear()
 func on_start()->void:
-	if not G.flag("began"): G.set_flag("began"); begin(); await w(1.2); begin(); await m.ui.say("성현","어귀로 가자. 동쪽 골목으로 내려가면 된다."); end(); m.ui.hint("왼쪽 아래를 밀어 걷고, 오른쪽 단추로 뛰고 살핀다." if G.touch else "걷기  화살표      뛰기  {jump}      살피기  {use}",9.0)
+	if not G.flag("began"): G.set_flag("began"); begin(); await w(1.2); begin(); await m.ui.say("성현","어귀로 가자. 동쪽 골목으로 내려가면 된다."); end(); m.ui.hint("왼쪽 아래를 밀어 걷고, 오른쪽 단추로 뛰고 살핀다." if G.touch else "걷기  %s      뛰기  {jump}      대시  {dodge}      살피기  {use}"%("W A S D" if int(G.opt.keys)==1 else "화살표"),9.0)
 func on_room()->void:
 	var id:String=m.room.id
 	if id=="V01" and G.flag("rescued"): pass
@@ -98,7 +98,7 @@ func talk(e:Ent)->void:
 			else: await play("11",1)
 	end()
 func scene3(e:Ent)->void:
-	begin(); e.rig.turn(-1); await meet(e); await play("3",0,{7:func(): await pose(e,"give",1.0); snd("clank",.5,.8); G.set_flag("crowbar"); m.pl.dress(),9:func(): await pose(m.pl,"kneel",.1); snd("thrust",.4); await w(.5)}); end(); G.save(); m.ui.hint("쇠지렛대를 얻었다.   휘두르기  {swing}      찌르기  {thrust}      피하기  {dodge}",9.0)
+	begin(); e.rig.turn(-1); await meet(e); await play("3",0,{7:func(): await pose(e,"give",1.0); snd("clank",.5,.8); G.set_flag("crowbar"); m.pl.dress(),9:func(): await pose(m.pl,"kneel",.1); snd("thrust",.4); await w(.5)}); end(); G.save(); m.ui.hint("쇠지렛대를 얻었다.   휘두르기  {swing}      찌르기  {thrust}",9.0)
 func collapse(e:Ent)->void:
 	begin(); m.shake(6); snd("crack"); await w(.7); m.shake(10); snd("crash"); m.fx.burst(e.position,30,Color(.12,.13,.2),280,"rock",1.0,80); e.dr.shut=false; m.room.refresh(); var s=e.get_meta("slab"); var tw:=create_tween().set_parallel(); tw.tween_property(s,"position:y",700.0,1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_property(s,"rotation",.5,1.1); G.set_flag("fell"); await w(.3); m.busy=false
 func scene4(e:Ent)->void:

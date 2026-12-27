@@ -30,4 +30,8 @@ func _ready()->void:
 	ck("마지막 등불에서 깬다 (지금 %s)"%m.room.id,m.room.id==other); ck("동전을 잃는다",int(G.s.coins)==0); ck("잃은 자리를 안다",G.s.lost.get("room","")==where); ck("체력이 찼다",int(G.s.hp)==int(G.s.maxhp))
 	G.s.ab=5; G.set_flag("probe"); G.s.notes.append("clue_diary"); G.save(); var keep:=JSON.stringify(G.s); G.s=G.fresh(); ck("다시 읽는다",G.load_slot(2)); ck("읽은 내용이 같다",G.flag("probe") and int(G.s.ab)==5 and G.s.notes==["clue_diary"] and int(G.s.lost.coins)==300)
 	await m.enter(where,null,at); await f(150); ck("그 자리에서 동전을 되찾는다 (%d)"%int(G.s.coins),int(G.s.coins)==300 and G.s.lost.is_empty())
+	# 땅 모양이 다르던 예전 판(ver 1)의 저장: 등불 앞에서 잇고, 능력과 진행은 그대로, 떨어뜨린 동전은 돌아온다
+	var old:=G.fresh(); old.ver=1; old.room=other; old.x=30.0; old.y=30.0; old.ab=3; old.coins=50; old.lost={room="L10",x=10.0,y=10.0,coins=70}; old.flags={began=true,crowbar=true,fell=true,s4=true}; old.seen={}; old.seen[other]="1"
+	G.s=old; G.save(); G.s=G.fresh(); ck("예전 저장을 읽는다",G.load_slot(2)); await m.enter(G.s.room,null); await f(60)
+	ck("등불 앞에서 잇는다",m.pl.position.distance_to(Vector2((lamp.x+1)*24,(lamp.y+1)*24))<60 and m.pl.ground); ck("능력과 동전이 남는다",int(G.s.ab)==3 and G.flag("fell") and int(G.s.coins)==120 and G.s.lost.is_empty() and int(G.s.ver)==2)
 	G.erase(2); print("끝 실패 ",bad); get_tree().quit(1 if bad else 0)

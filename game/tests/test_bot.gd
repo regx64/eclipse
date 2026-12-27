@@ -20,6 +20,7 @@ func _ready()->void:
 		while t<240 and m.boss!=null and is_instance_valid(m.boss) and m.boss.on:
 			await get_tree().physics_frame; t+=1.0/60; low+=9-int(G.s.hp); G.s.hp=9; act-=1.0/60
 			for a in ["left","right","jump","swing","dodge"]: if Input.is_action_pressed(a) and act<=0: Input.action_release(a)
+			if not is_instance_valid(pl): print("실패  싸우다 방을 나갔다 ",m.room.id," ",snappedf(t,.1)); break
 			if pl.dead: break
 			if act>0: continue
 			var b=m.boss; var c:Vector2=b.position-pl.position if k!="moon" else b.eye()+Vector2(0,120)-pl.position; var dg:=false

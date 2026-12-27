@@ -24,19 +24,20 @@ BOSS={'L23':'lamplighter','F23':'foreman','W15':'ferryman','A12':'mother','M01':
 ASCENT=['A12','A10','A06','A02','L27','L22','L21','L20','L15','L14','L09','V16','V15','V13','V14','O19','O13','O12','O05','O06','O02','O01']
 SPECIAL={'V01':'home','V16':'fall','R01':'chase','O01':'dome'}
 PAD=14
+NEED={'claw':(C,),'legs':(Lg,),'claw+legs':(C|Lg,),'eye':(E,),'eyeplug':(E|C|Lg,),'back':(B,),'lungs+eye':(U|E,),'armplug':(AR,),'armeyeplug':(AR|E,),'engine':(B|C|Lg,),'back|lungs':(B,U)}
 # ------------------------------------------------------------------ 관문 조각 (가로 통로로 만든다; 0행이 위)
 def strip(kind):
     """왼쪽 끝과 오른쪽 끝이 같은 높이(바닥에서 6칸)로 열린 조각"""
     def blank(w,h): return np.ones((h,w),np.uint8)
     if kind in('claw','back'):
-        up=9 if kind=='claw' else 7; wall=SOLID if kind=='claw' else SLICK; h=up+12; w=20; g=blank(w,h)
+        up=15 if kind=='claw' else 9; wall=SOLID if kind=='claw' else SLICK; h=up+12; w=20; g=blank(w,h)
         f=h-2; g[f-6:f,0:7]=0; g[f-6:f,13:20]=0; g[f-6-up+1:f,3:7]=0; g[f-6-up+1:f,13:17]=0; g[f-up-5:f-up,3:17]=0
         g[f-up:f,7:13]=SOLID
         if kind=='back':
             g[f-up:f,7]=SLICK; g[f-up:f,12]=SLICK; g[f-up-5:f-6,2]=SLICK; g[f-up-5:f-6,17]=SLICK
         return g,f
     if kind=='legs':
-        w,h=28,18; g=blank(w,h); f=10; g[f-6:f,:]=0; g[f:f+5,7:21]=0; g[f+4,7:21]=SPIKE; g[f:f+4,6]=SLICK; g[f:f+4,21]=SLICK; return g,f
+        w,h=28,16; g=blank(w,h); f=10; g[f-6:f,:]=0; g[f-6,7:21]=SOLID; g[f,7:21]=0; g[f+1,7:21]=SPIKE; return g,f
     if kind=='claw+legs':
         a,fa=strip('claw'); b,fb=strip('legs'); return join(a,fa,b,fb)
     if kind=='eye':
@@ -49,9 +50,9 @@ def strip(kind):
     if kind=='inside':
         w,h=12,10; g=blank(w,h); f=8; g[f-6:f,:]=0; g[f-6:f,5:7]=DOOR; return g,f
     if kind=='back|lungs':
-        w,h=26,34; g=blank(w,h); f=18
-        g[f-13:f,4:8]=0; g[f-13:f,18:22]=0; g[f-13:f-7,4:22]=0; g[f-7:f-1,8]=SLICK; g[f-7:f-1,17]=SLICK; g[f-13:f-6,3]=SLICK; g[f-13:f-6,22]=SLICK
-        g[f-7:f,3]=0; g[f-6:f,22]=0; g[f:f+12,4:8]=0; g[f:f+12,18:22]=0; g[f+7:f+12,4:22]=0
+        w,h=26,36; g=blank(w,h); f=20
+        g[f-15:f,4:8]=0; g[f-15:f,18:22]=0; g[f-15:f-9,4:22]=0; g[f-9:f-1,8]=SLICK; g[f-9:f-1,17]=SLICK; g[f-15:f-6,3]=SLICK; g[f-15:f-6,22]=SLICK
+        g[f-6:f,3]=0; g[f-6:f,22]=0; g[f:f+12,4:8]=0; g[f:f+12,18:22]=0; g[f+7:f+12,4:22]=0
         g[f+1:f+12,4:8]|=WATER; g[f+1:f+12,18:22]|=WATER; g[f+7:f+12,4:22]|=WATER
         o=blank(w+10,h); o[:,5:5+w]=g; o[f-6:f,0:9]=0; o[f-6:f,w+1:]=0; return o,f
     raise KeyError(kind)
@@ -79,7 +80,7 @@ class Room:
         for e in s.ex:
             if e['gate'] and e['gate'] in('claw','back','legs','claw+legs','eye','lungs','lungs+eye','inside','back|lungs'):
                 k,f=strip(e['gate']); e['strip']=(k,f)
-                if e['dir'] in 'LR': pad[e['dir']]=max(pad[e['dir']],k.shape[1]+6); pad['U']=max(pad['U'],20); pad['D']=max(pad['D'],20)
+                if e['dir'] in 'LR': pad[e['dir']]=max(pad[e['dir']],k.shape[1]+6); pad['U']=max(pad['U'],k.shape[0]+2); pad['D']=max(pad['D'],20)
                 else: pad[e['dir']]=max(pad[e['dir']],k.shape[0]+14); pad['L']=max(pad['L'],30); pad['R']=max(pad['R'],30)
             elif e['gate']: pad[e['dir']]=26
         s.ox,s.oy=x0-pad['L'],y0-pad['U']; s.W=x1-x0+pad['L']+pad['R']; s.H=y1-y0+pad['U']+pad['D']
@@ -96,6 +97,7 @@ class Room:
         a[k]=v
     # ---- 출구
     def carve_exits(s):
+        s.hold=[]
         for e in s.ex:
             d,x,y=e['dir'],e['x'],e['y']; g=s.g; L=s.lock
             if d in 'LR':
@@ -132,7 +134,7 @@ class Room:
                         y0=max(5,cy-6-h); f=y0+ff; s.paste(k,left,y0)
                         s.open(a,f-1,b,cy+3,True); x2=left+w-3 if left==x-3 else left+3
                         s.open(x2-3,0,x2+3,f-5,True); s.ladder(x2,1,f); s.ladder(x,f,cy+3)
-                        g[f,a:b]=ONEWAY; e['rect']=[x2-3,0,6,2]; e['spawn']=[x2-1,4]; 
+                        g[f,a:b]=ONEWAY; s.hold.append((a,b,f)); e['rect']=[x2-3,0,6,2]; e['spawn']=[x2-1,4]; 
                     else:
                         s.open(a,0,b,cy+3); (s.ladder(x,1,cy+3) if e['gate']!='engine' else None); e['rect']=[a,0,6,2]; e['spawn']=[x-1,4]
                     e['in']=[x-1,cy+4]
@@ -143,7 +145,7 @@ class Room:
                         if e['gate']=='armeyeplug': g[cy+6:cy+9,a:b]=ILLU
                         if e['gate']!='fallplug': s.ladder(x,cy+9 if 'eye' in e['gate'] else cy+4,s.H-1)
                     elif not(s.id=='V16'): s.ladder(x,cy,s.H-1)
-                    if e['gate']!='fallplug': g[cy,a:b]=ONEWAY
+                    if e['gate']!='fallplug': g[cy,a:b]=ONEWAY; s.hold.append((a,b,cy))
                     s.M[cy,a-6:b+6]=True
                     for q in(slice(a-6,a),slice(b,b+6)): 
                         z=g[cy:cy+2,q]; z[~L[cy:cy+2,q]]=SOLID
@@ -158,7 +160,7 @@ class Room:
                     for yy in range(1,cy-1): g[yy,a-1]=g[yy,b]=SLICK
     def ladder(s,x,y0,y1):
         i=0
-        for y in range(y1-4,y0+1,-4): 
+        for y in range(y1-5,y0+1,-5): 
             q=slice(x-3,x) if i%2 else slice(x,x+3); s.g[y,q]=np.where((s.g[y,q]&15)==AIR,ONEWAY|(s.g[y,q]&0xf0),s.g[y,q]); i+=1
     def open(s,x0,y0,x1,y1,force=False):
         x0,y0,x1,y1=max(int(x0),0),max(int(y0),0),min(int(x1),s.W),min(int(y1),s.H); a=s.g[y0:y1,x0:x1]; k=~s.lock[y0:y1,x0:x1]|force; a[k]=0; s.lock[y0:y1,x0:x1]=True
@@ -336,35 +338,40 @@ class Room:
         # 가운데 퍼즐 단, 오른쪽 위 관측실, 천장 장치로 오르는 길
         s.fill(c-26,f-4,c+26,f,SOLID); [s.fill(c-26-i,f-4+i,c+26+i,f,SOLID) for i in range(5)]
         rx=xs[-1]-58; s.obs=[rx,f-46]; s.fill(rx,f-46,xs[-1]+1,f-44,SOLID); s.fill(rx,f-60,xs[-1]+1,f-58,SOLID); s.fill(rx,f-60,rx+2,f-52,SOLID); s.fill(rx,f-52,rx+2,f-46,DOOR)
-        for i,(dx,y) in enumerate([(-44,8),(-62,12),(-80,16),(-60,20),(-40,24),(-18,28),(4,32),(24,36),(46,40),(60,44)]): s.fill(c+dx-6,f-y-4+3,c+dx+7,f-y,ONEWAY if i%3 else SOLID)
+        for i,(dx,y) in enumerate([(-46,9),(-70,15),(-46,21),(-20,27),(6,33),(32,39),(58,44)]): s.fill(c+dx-6,f-y-4+3,c+dx+7,f-y,ONEWAY if i%3 else SOLID)
         s.g[(s.g==ONEWAY)&(np.roll(s.g,1,0)==ONEWAY)&~s.lock]=AIR
         s.fill(rx-10,f-46,rx,f-45,ONEWAY)
         # 달로 가는 장치: 아래 입구로만 들어가고, 안쪽 단은 두 번 뛰어야 오른다
-        X=xs[-1]-34; s.fill(X,f-26,xs[-1]+1,f-24,SOLID); s.fill(X,f-24,X+2,f-5,SOLID); s.fill(X+12,f-7,xs[-1]+1,f,SOLID); s.fill(X+12,f-7,X+13,f,SLICK); s.fill(X+2,f-24,X+3,f-5,SLICK); s.engine=[int(X+22),int(f-8)]
+        X=xs[-1]-34; s.fill(X,f-26,xs[-1]+1,f-24,SOLID); s.fill(X,f-24,X+2,f-5,SOLID); s.fill(X+12,f-11,xs[-1]+1,f,SOLID); s.fill(X+12,f-11,X+13,f,SLICK); s.fill(X+2,f-24,X+3,f-5,SLICK); s.engine=[int(X+22),int(f-12)]
     def g_home(s): s.g_village()
     def g_fall(s): s.g_village()
     # ---- 검사와 보수
-    def reach(s,e,ab): return solve(s.g,ab,np.array([e['spawn'][0]]),np.array([e['spawn'][1]]))
-    def hit(s,out,e): x,y=e['spawn']; return out[max(y-3,0):y+2,max(x-2,0):x+3].any()
+    def reach(s,e,ab,opt=0): return solve(s.g,ab,[e['spawn'][0]],[e['spawn'][1]],opt)
+    def hit(s,out,e):
+        x,y=e['spawn']
+        if e['dir']=='U': return out[3,max(x-2,0):x+3].any()
+        return out[max(y-3,0):y+2,max(x-2,0):x+3].any()
     def fitmap(s,ab):
         so,ow,cl,bad,wa=tables(s.g,ab); f=np.ones_like(so,bool); b=(so|bad).astype(bool)
         for i in range(2):
             for j in range(3): f&=~np.roll(np.roll(b,-i,1),j,0)
         f[:3]=False; f[-1:]=False; f[:,-2:]=False; return f
     def path(s,src,goal,ab):
-        """닿은 곳에서 목표까지: 공중은 값싸게, 안쪽 벽은 비싸게 뚫는 최단로"""
-        so,ow,cl,bad,wa=tables(s.g,ab); H,W=s.g.shape; cost=np.full((H,W),1.,np.float32); hard=(~s.M&(s.g!=AIR)&(s.g&15!=ONEWAY))|(s.lock&(so>0))
+        """닿은 곳에서 목표(칸 하나 또는 지도)까지: 공중은 값싸게, 안쪽 벽은 비싸게 뚫는 최단로"""
+        so,ow,cl,bad,wa=tables(s.g,ab); H,W=s.g.shape; hard=(~s.M&(s.g!=AIR)&(s.g&15!=ONEWAY))|(s.lock&(so>0))
+        if isinstance(goal,np.ndarray): G=goal>0
+        else: G=np.zeros((H,W),bool); G[(slice(3,4) if goal[1]==4 else slice(max(goal[1]-2,0),goal[1]+3)),max(goal[0]-1,0):goal[0]+2]=True
         inner=(so>0)&~hard; c=np.zeros((H,W),np.float32); h=np.zeros((H,W),bool)
         for i in range(2):
             for j in range(3): c+=np.roll(np.roll(inner|((bad>0)&~s.lock),-i,1),j,0)*5; h|=np.roll(np.roll(hard|((bad>0)&s.lock),-i,1),j,0)
         if not ab&U: c+=np.roll(wa,2,0)*6
         D=np.full((H,W),np.inf,np.float32); P={}; q=[]
         for y,x in zip(*np.where(src>0)): D[y,x]=0; q.append((0.,y,x))
-        heapq.heapify(q); gx,gy=goal
+        heapq.heapify(q)
         while q:
             d,y,x=heapq.heappop(q)
             if d>D[y,x]: continue
-            if abs(y-gy)<=2 and abs(x-gx)<=1: break
+            if G[y,x]: break
             for dy,dx in((0,1),(0,-1),(1,0),(-1,0)):
                 b,a=y+dy,x+dx
                 if 3<=b<H-1 and 1<=a<W-2 and not h[b,a]:
@@ -374,9 +381,27 @@ class Room:
         p=[(y,x)]
         while p[-1] in P: p.append(P[p[-1]])
         return p[::-1]
+    def carve(s,p,T,done=None,keep=False):
+        """길을 따라 벽을 뚫고, 발 디딜 곳이 없으면 T칸마다 넓은 발판을 놓는다. 바꾼 것이 있으면 True"""
+        ch=False; last=p[0][0]; gap=0
+        for i,(y,x) in enumerate(p):
+            b=s.g[y-2:y+1,x:x+2]; k=((b&15)==SOLID)|((b&15)==SPIKE)
+            if k.any():
+                sl=(slice(max(y-3,1),y+1),slice(max(x-1,1),x+3)); z=s.g[sl]; q=s.M[sl]&~s.lock[sl]
+                if not keep: z[q&(((z&15)==SOLID)|((z&15)==SPIKE))]&=0xf0
+                b[k&~s.lock[y-2:y+1,x:x+2]]&=0xf0; ch=True
+            if np.isin(s.g[y+1,x:x+2]&15,(SOLID,ONEWAY)).any(): last=y; gap=0; continue
+            gap+=1
+            if last-y>=T or y-last>=T or gap>=(9 if T>4 else 5):
+                w=s.rng.randint(8,13) if T>4 else s.rng.randint(5,8); s.zig=not getattr(s,'zig',False); a=max(1,x-(w-2 if s.zig else 0)); z=s.g[y+1,a:a+w]; m=(z&15)==AIR
+                if keep: m&=~s.lock[y+1,a:a+w]
+                if m.any() and (T<=4 or not ((s.g[y,a:a+w]&15)==ONEWAY).any()):
+                    z[m]=ONEWAY|(z[m]&0xf0); ch=True; last=y; gap=0
+                    if done and i%3==0 and done(): break
+        return ch
     def repair(s,ab):
-        n=0; T=4
-        for it in range(60):
+        T=RISE
+        for it in range(70):
             fail=None
             for e in s.ex:
                 if e.get('oneway_in'): continue
@@ -384,25 +409,97 @@ class Room:
                 for t in s.ex:
                     if t is not e and not s.hit(o,t) and not s.gated(e,t,ab): fail=(e,t,o); break
                 if fail: break
-            if not fail: s.notes.append(f'보수{n}') if n else None; return True
+            if not fail: return True
             e,t,o=fail; src=(o&2)|((o>0)&(((s.g&WATER)>0)|((np.roll(s.g,2,0)&WATER)>0))); p=s.path(src,t['spawn'],ab)
             if p is None: s.notes.append(f"길없음 {e['to']}->{t['to']}"); return False
-            ch=False; last=p[0][0]; 
-            for i,(y,x) in enumerate(p):
-                b=s.g[y-2:y+1,x:x+2]; k=((b&15)==SOLID)|((b&15)==SPIKE)
-                if k.any(): 
-                    z=s.g[max(y-3,1):y+1,max(x-1,1):x+3]; q=s.M[max(y-3,1):y+1,max(x-1,1):x+3]&~s.lock[max(y-3,1):y+1,max(x-1,1):x+3]; z[q&(((z&15)==SOLID)|((z&15)==SPIKE))]&=0xf0; b[k&~s.lock[y-2:y+1,x:x+2]]&=0xf0; ch=True; n+=1
-                if (s.g[y+1,x:x+2]&15==SOLID).any() or (s.g[y+1,x:x+2]&15==ONEWAY).any(): last=y; continue
-                if last-y>=T or (y-last>=0 and i%(7 if T>2 else 4)==(6 if T>2 else 3)):
-                    w=s.rng.randint(5,8); s.zig=not getattr(s,'zig',False); a=max(1,x-(w-2 if s.zig else 0)); z=s.g[y+1,a:a+w]; m=(z&15)==AIR
-                    # 바로 위아래에 이미 발판이 있으면 겹치지 않게 한다
-                    if m.any() and (T<=3 or not ((s.g[y,a:a+w]&15)==ONEWAY).any()): z[m]=ONEWAY|(z[m]&0xf0); ch=True; last=y; n+=1
-                    if n and ch and i%3==0 and s.hit(s.reach(e,ab),t): break
-            if not ch:
-                if T==1: s.notes.append(f"못고침 {e['to']}->{t['to']}"); return False
+            if not s.carve(p,T,lambda:s.hit(s.reach(e,ab),t)):
+                if T==2: s.notes.append(f"못고침 {e['to']}->{t['to']}"); return False
                 T-=1
-            else: T=4 if T==4 else T
         return False
+    # ---- 갇힘: 설 수 있는 모든 자리에서 어떤 문으로든 나갈 수 있어야 한다
+    def spawns(s): return [(*e['spawn'],int(e['dir']=='U')) for e in s.ex]
+    def stuck(s,ab): return stuck(s.g,ab,s.spawns())
+    def abs_all(s): b=s.ab; return [a for a in range(64) if a&b==b]
+    def unstick(s,ab):
+        T=RISE; prev=None
+        for it in range(90):
+            bad=s.stuck(ab)
+            if not bad: return True
+            if bad==prev: T-=1
+            if T<2: s.notes.append(f'갇힘 {ab} {bad[:3]}'); return False
+            prev=bad; a,b,y=max(bad,key=lambda q:q[1]-q[0]); o=solve(s.g,ab,[(a+b)//2],[y]); G=np.zeros_like(s.g)
+            for e in s.ex: x,yy=e['spawn']; G[(slice(3,4) if e['dir']=='U' else slice(max(yy-2,0),yy+2)),max(x-1,0):x+2]=1
+            # 나갈 수 있는 자리도 목표가 된다
+            for e in s.ex: G|=s.reach(e,ab)&2
+            for q in bad: G[q[2],q[0]:q[1]]=0
+            G[o>0]=0; p=s.path((o&2)|((o>0)&((s.g&WATER)>0)),G,ab)
+            if p is None:
+                s.fillin(a,b,y); continue
+            s.carve(p,T)
+        return False
+    def fillin(s,a,b,y):
+        """이을 수 없는 구멍은 메운다"""
+        for yy in range(y,max(y-3,1),-1):
+            z=s.g[yy,a:b+1]; m=s.M[yy,a:b+1]&~s.lock[yy,a:b+1]; z[m]=SOLID
+    def pockets(s,ab):
+        """어떻게 해도 못 들어가는 빈 곳: 크면 길을 내고, 작으면 메운다"""
+        for it in range(8):
+            o=np.zeros_like(s.g)
+            for e in s.ex: o|=s.reach(e,ab if it<7 else 63)
+            seen=nd.binary_dilation(o>0,np.ones((7,5))); air=s.M&((s.g&15)==AIR)&~s.lock; l,n=nd.label(air); rest=air&~seen
+            big=[]
+            for i in range(1,n+1):
+                c=l==i
+                if (c&seen).any(): continue
+                if c.sum()<260 or it==7: s.g[c]=SOLID
+                else: big.append(c)
+            if not big: return
+            c=max(big,key=lambda c:c.sum()); f=s.fitmap(ab)&c; G=(f&~np.roll(f,-1,0)).astype(np.uint8)
+            p=s.path(o&2,G,ab) if G.any() else None
+            if p is None or not s.carve(p,RISE): s.g[c]=SOLID
+    # ---- 없어도 되는 발판 지우기, 남은 발판은 두꺼운 턱으로
+    def plats(s):
+        out=[]
+        for y in range(1,s.H-1):
+            for a,b in runs1((s.g[y]&15)==ONEWAY):
+                if any(e['dir']=='D' and y==e.get('cy') and a>=e['hx']-3 and b<=e['hx']+3 for e in s.ex): continue
+                out.append((int(a),int(b),y))
+        return out
+    def state(s,abs_):
+        """문끼리 이어진 짝과, 닿는 땅의 넓이"""
+        pairs=set(); area=0; floor=np.roll(np.isin(s.g&15,(SOLID,SLICK)),-1,0)
+        for ab in abs_:
+            A=np.zeros_like(s.g)
+            for i,e in enumerate(s.ex):
+                o=s.reach(e,ab); A|=o; pairs|={(ab,i,j) for j,t in enumerate(s.ex) if j!=i and s.hit(o,t)}
+            area+=int((((A&2)>0)&floor).sum())
+        return pairs,area
+    def prune(s):
+        abs_=sorted({s.ab}|{s.ab|q for e in s.ex if e['gate'] for q in NEED.get(e['gate'],(63,))}); P0,A0=s.state(abs_); r=s.rng
+        def fine():
+            P,A=s.state(abs_); return P>=P0 and A>=A0*.96 and not any(s.stuck(a) for a in abs_)
+        # 방 넓이에 맞춰 넓고 서로 떨어진 것 몇 개만 남기고, 나머지는 길이 끊기지 않는 한 모두 지운다
+        # 관문 앞 도움닫기 자리와 아래쪽 문을 덮는 바닥은 남긴다(걷다가 떨어지지 않게)
+        held=lambda q: any(q[2]==y and q[0]<b and q[1]>a for a,b,y in s.hold)
+        L=sorted([q for q in s.plats() if not held(q)],key=lambda q:(q[0]-q[1],q[2])); keep=[]; n=max(1,int(s.M.sum()/1100))
+        for q in L:
+            if len(keep)<n and q[1]-q[0]>=7 and all(abs(q[2]-k[2])+abs((q[0]+q[1]-k[0]-k[1])/2)*.6>=18 for k in keep): keep.append(q)
+        def cut(L):
+            if not L: return
+            sv=s.g.copy()
+            for a,b,y in L: z=s.g[y,a:b]; z[(z&15)==ONEWAY]&=0xf0
+            if fine(): return
+            s.g[:]=sv
+            if len(L)>1: cut(L[:len(L)//2]); cut(L[len(L)//2:])
+        cut(sorted([q for q in L if q not in keep],key=lambda q:(q[2],q[0])))
+        for a,b,y in s.plats():       # 벽이 가까우면 벽에 붙은 턱으로 넓힌다
+            if s.lock[y,a:b].any() or held((a,b,y)): continue
+            for x0,x1,t in((a-6,b+6,3),(a-6,b,3),(a,b+6,3),(a-2,b+2,2),(a,b,2)):
+                x0,x1=max(x0,1),min(x1,s.W-1); sl=(slice(y,min(y+t,s.H-1)),slice(x0,x1)); z=s.g[sl]; m=s.M[sl]&~s.lock[sl]&np.isin(z&15,(AIR,ONEWAY)); sv=z.copy()
+                if x1-x0>b-a+4 and not (((s.g[y,x0]&15)==SOLID) or ((s.g[y,x1-1]&15)==SOLID)): continue
+                z[m]=SOLID|(z[m]&0); 
+                if fine(): break
+                z[:]=sv
     def link(s,goal,ab):
         """모든 출구에서 특정 지점까지 닿게 발판을 놓는다"""
         for e in s.ex:
@@ -412,11 +509,7 @@ class Room:
                 if (o[goal[1]-1:goal[1]+1,max(goal[0]-2,0):goal[0]+3]&2).any(): break
                 p=s.path((o&2)|((o>0)&((s.g&WATER)>0)),[goal[0],goal[1]],ab)
                 if p is None: return False
-                last=p[0][0]
-                for i,(y,x) in enumerate(p):
-                    b=s.g[y-2:y+1,x:x+2]; k=(((b&15)==SOLID)|((b&15)==SPIKE))&~s.lock[y-2:y+1,x:x+2]; b[k]&=0xf0
-                    if (s.g[y+1,x:x+2]&15).any(): last=y; continue
-                    if last-y>=4 or (y-last>=0 and i%5==4): z=s.g[y+1,x-1:x+3]; m=((z&15)==AIR); z[m]=ONEWAY|(z[m]&0xf0); last=y
+                s.carve(p,RISE-_//3,keep=True)
             else: return False
         return True
     def gated(s,e,t,ab):
@@ -431,7 +524,7 @@ class Room:
             if not e['gate']: continue
             if e['gate']=='engine':
                 t=[t for t in s.ex if t is not e][0]; x,y=s.engine; f=lambda a:bool(s.reach(t,a)[y,x])
-                res+=[('engine','M04',C|Lg|B,True,f(C|Lg|B)),('engine','M04',63&~B,False,not f(63&~B))]; continue
+                res+=[('engine','M04',C|Lg|B,True,f(C|Lg|B)),('engine','M04',63&~B,False,not bool(s.reach(t,63&~B,1)[y,x]))]; continue
             o0=[t for t in s.ex if t is not e]
             if not o0: continue
             t=o0[0]
@@ -441,7 +534,7 @@ class Room:
             else:
                 n=need[e['gate']]; allb=[1<<i for i in range(6)]; tests=[(ab|n,True)]+[((63&~q),False) for q in allb if q&n and not(e['gate']=='eyeplug' and q!=E) and not(e['gate']=='engine' and q!=B)]
             for a,w in tests:
-                r=s.hit(s.reach(t,a),e); 
+                r=s.hit(s.reach(t,a,0 if w else 1),e); 
                 if r!=w and w and e['gate'] not in('inside',): s.fix_gate(t,e,a); r=s.hit(s.reach(t,a),e)
                 res.append((e['gate'],e['to'],a,w,r==w))
         return res
@@ -451,14 +544,7 @@ class Room:
             if s.hit(o,e): return
             p=s.path(o&2,e['in'] if not o[e['in'][1],e['in'][0]] else e['spawn'],ab)
             if p is None: return
-            last=p[0][0]; ch=False
-            for i,(y,x) in enumerate(p):
-                b=s.g[y-2:y+1,x:x+2]; k=((b&15)==SOLID)&~s.lock[y-2:y+1,x:x+2]
-                if k.any(): b[k]&=0xf0; ch=True
-                if (s.g[y+1,x:x+2]&15).any(): last=y; continue
-                if last-y>=4 or (y-last>=0 and i%7==6):
-                    z=s.g[y+1,x-1:x+3]; m=((z&15)==AIR)&~s.lock[y+1,x-1:x+3]
-                    if m.any(): z[m]=ONEWAY|(z[m]&0xf0); last=y; ch=True
+            ch=s.carve(p,RISE-_//4,keep=True)
             if not ch: return
     def build(s):
         s.carve_exits(); k=SPECIAL.get(s.id)
@@ -469,7 +555,15 @@ class Room:
         if s.id=='V12' : pass
         ab=base(s.id); s.ab=ab; ok=s.repair(ab)
         if s.id=='O01': o=s.reach(s.ex[0] if s.ex[0]['dir']=='D' else s.ex[1],C|Lg); ok=ok and bool((o[s.obs[1]-3:s.obs[1]+1,s.obs[0]-9:s.obs[0]-2]&2).any())
-        s.ok=ok; s.gates=s.check_gates(ab); return s
+        if s.id not in BOSS and s.id not in('R01','O01'): s.pockets(ab); ok=s.repair(ab) and ok
+        s.gates=s.check_gates(ab); before=len(s.plats())
+        for a in sorted({ab,ab|C,ab|C|Lg,63}): ok=s.unstick(a) and ok
+        if s.id!='R01' and s.id not in BOSS: s.prune()      # 추격전 길과 보스 방은 손으로 짠 그대로 둔다
+        for a in s.abs_all():
+            if s.stuck(a): ok=s.unstick(a) and ok
+        left=[a for a in s.abs_all() if s.stuck(a)]; ok=ok and not left and s.repair(ab)
+        if left: s.notes.append(f'갇힘남음 {left[:4]}')
+        s.notes.append(f'발판 {before}->{len(s.plats())}'); s.gates=s.check_gates(ab); s.ok=ok; return s
 def make(rid):
     best=None
     for seed in range(8):
@@ -486,6 +580,6 @@ if __name__=='__main__':
     import pickle; pickle.dump(rs,open(f'{ROOT}/build/rooms.pkl','wb')) if len(ids)>100 else None
     for s in rs:
         g=[x for x in s.gates if not x[-1]]
-        if not s.ok or g: print(s.id,s.g.shape,'OK' if s.ok else 'FAIL',s.notes,'관문문제',g)
+        if not s.ok or g or len(ids)<20: print(s.id,s.g.shape,'OK' if s.ok else 'FAIL',s.notes,'관문문제',g)
     if len(ids)>100: export(rs)
     print('방',len(rs),'통과',sum(s.ok for s in rs),'관문 검사',sum(len(s.gates) for s in rs),'실패',sum(not x[-1] for s in rs for x in s.gates))

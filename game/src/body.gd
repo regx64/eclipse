@@ -16,11 +16,12 @@ func move(dt:float)->void:
 			var e:float=position.x+d.x+sign(d.x)*hw
 			if not ghost and _solid_col(e,position.y-ht+1,position.y-1):
 				if stepper and (was or ground) and not _solid_col(e,position.y-ht-S+1,position.y-S-1) and not _row(position.y-S-ht+1): position.y-=S; lift=S; position.x+=d.x
+				elif stepper and not (was or ground) and d.y>=0.0 and _ledge(e): pass
 				else:
 					position.x=(floor(e/S)*S-hw-.01) if d.x>0 else (floor(e/S)*S+S+hw+.01); vel.x=0; d.x=0; wall=1 if e>position.x else -1
 			else: position.x+=d.x
 		if d.y<0.0:
-			if not ghost and _row(position.y+d.y-ht): position.y=floor((position.y+d.y-ht)/S)*S+S+ht+.01; vel.y=0; d.y=0; ceil_=true
+			if not ghost and _row(position.y+d.y-ht) and not (stepper and _nudge(position.y+d.y-ht)): position.y=floor((position.y+d.y-ht)/S)*S+S+ht+.01; vel.y=0; d.y=0; ceil_=true
 			else: position.y+=d.y
 		elif not ghost:
 			var ny:=position.y+d.y; var cy:=int(floor((ny+.5)/S)); var hit:=false
@@ -30,6 +31,17 @@ func move(dt:float)->void:
 			if hit: position.y=cy*S; vel.y=min(vel.y,0.0); d.y=0; ground=true
 			else: position.y=ny
 		else: position.y+=d.y
+func _ledge(e:float)->bool:
+	"""떨어지다 턱에 발끝이 살짝(10px) 못 미치면 올려 준다"""
+	var t:float=ceil((position.y-10.0)/S)*S; if t>=position.y or _solid_col(e,t-ht+1,t-1) or _row(t-ht+1): return false
+	lift=position.y-t; position.y=t; position.x+=sign(e-position.x)*2.0; vel.y=0.0; return true
+func _nudge(y:float)->bool:
+	"""뛰어오르다 모서리에 머리가 살짝(9px) 걸리면 옆으로 비켜 준다"""
+	var x0:=position.x
+	for k in [3.0,-3.0,6.0,-6.0,9.0,-9.0]:
+		position.x=x0+k
+		if not _row(y) and not _solid_col(position.x+sign(k)*hw,position.y-ht+1,position.y-1): return true
+	position.x=x0; return false
 func _row(y:float)->bool:
 	var cy:=int(floor(y/S))
 	for cx in range(int(floor((position.x-hw+1)/S)),int(floor((position.x+hw-1)/S))+1): if room.f(cx,cy)&1: return true
