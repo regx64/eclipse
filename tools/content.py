@@ -160,7 +160,7 @@ def top(s,x):
     return int(y)
 def sdf(s):
     k=4; so=np.isin(k15(s),(SOLID,SLICK,ILLU)).astype(np.float32); big=cv2.resize(so,None,fx=k,fy=k,interpolation=0)
-    sg=dict(water=3.6,moon=2.6,altar=1.3,rail=1.6).get(s.reg,1.0); big=cv2.GaussianBlur(big,(0,0),sg); b=(big>.5).astype(np.uint8)
+    sg=dict(water=1.7,moon=1.7).get(s.reg,1.0); big=cv2.GaussianBlur(big,(0,0),sg); b=(big>.5).astype(np.uint8)
     d=cv2.distanceTransform(b,cv2.DIST_L2,5)-cv2.distanceTransform(1-b,cv2.DIST_L2,5); R=np.clip(128+d/k*28,0,255).astype(np.uint8)   # ±4.5칸
     G=np.zeros_like(R); G[cv2.resize((k15(s)==SLICK).astype(np.uint8),None,fx=k,fy=k,interpolation=0)>0]=128; G[cv2.resize((k15(s)==ILLU).astype(np.uint8),None,fx=k,fy=k,interpolation=0)>0]=255
     B=np.zeros(s.g.shape,np.float32); m=s.R['mix']

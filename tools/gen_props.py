@@ -1,243 +1,233 @@
-"""지형 질감·발판·가시·소품. 결과: game/art/tex, game/art/props, game/data/props.json"""
-import sys,os,json
-from multiprocessing import Pool
-from aqua import *
-from gen_bg import house,lantern,pipe,gear,arch,rock,moon
-G=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'game'); C=curve
-PAL=dict(village=('6b5a3c','8f7a50','c9a35a'),lantern=('4a2f28','74452f','ffb648'),factory=('4a2a22','7c4632','d9764a'),rail=('34444f','566a76','9fc4d6'),
- water=('23474a','3a6f6c','7fd0bd'),observatory=('3a3562','5b5290','c7a766'),altar=('3f3f46','63626a','d8cbb0'),moon=('4c1519','862c2a','ff8a66'))
-# ------------------------------------------------------------ 지형 질감 (512, 이어붙임)
-def tex(reg):
-    base,hi,_=PAL[reg]; S=512; P=96; a=Art(S+P,S+P,ord(reg[0])*7+len(reg),base); r=np.random.RandomState(len(reg)*31+ord(reg[0]))
-    a.wash(np.ones((a.H,a.W),np.float32),base,c2=hi,edge=0,var=.25,wob=0)
-    if reg in('village','lantern','altar','observatory'):
-        bh=dict(village=43,lantern=32,altar=64,observatory=51)[reg]; bw=bh*(2 if reg!='altar' else 1.6)
-        for j,y in enumerate(np.arange(0,S+P,bh)):
-            x=-(j%2)*bw/2
-            while x<S+P:
-                w=bw*r.uniform(.82,1.12)
-                if r.rand()<.8: 
-                    m=a.wash(a.rect(x+2,y+2,w-4,bh-4,3),mixc(base,hi,r.rand()*.9),edge=.3)
-                    if r.rand()<.55: a.hatch(m,gap=7,al=.6)
-                    a.ink(m,1.7,gap=.2)
-                x+=w
-    elif reg=='factory':
-        for x in np.arange(0,S+P,128):
-            for y in np.arange(0,S+P,128):
-                m=a.wash(a.rect(x+3,y+3,122,122,2),mixc(base,hi,r.rand()*.8)); a.hatch(m,gap=9,al=.6); a.ink(m,2)
-                for dx in(14,110):
-                    for dy in(14,110): a.shape(a.ell(x+dx,y+dy,4.5,4.5),hi,ink=1.3,hatch=False)
-    elif reg=='rail':
-        for y in np.arange(0,S+P,64):
-            for k in range(7): 
-                m=a.poly(C([(k*100+r.randint(-20,20),y+r.randint(0,14)),(k*100+90,y+r.randint(-6,8)),(k*100+104,y+48),(k*100+40,y+60),(k*100-6,y+44)],5,True)); a.shape(m,mixc(base,hi,r.rand()*.9),ink=1.8,gap=8)
-    else:
-        for i in range(46): rock(a,r.randint(0,S+P),r.randint(0,S+P),r.randint(60,150),r.randint(44,100),mixc(base,hi,r.rand()*.8),ink=1.7,gap=8)
-    im=a.out()[...,:3].astype(np.float32); t=np.linspace(0,1,P)
-    o=im[:S,:S].copy(); o[:,:P]=o[:,:P]*t[None,:,None]+im[:S,S:S+P]*(1-t)[None,:,None]
-    e=im[S:S+P,:S].copy(); e[:,:P]=e[:,:P]*t[None,:,None]+im[S:S+P,S:S+P]*(1-t)[None,:,None]
-    o[:P]=o[:P]*t[:,None,None]+e*(1-t)[:,None,None]; save(f'{G}/art/tex/{reg}.webp',o.round().astype(np.uint8),86)
-def noisetex(_):
-    """이어붙는 잡음 3채널: 큰 얼룩, 잔결, 종이결"""
-    S=256; r=np.random.RandomState(5); ch=[]
-    for lo,hi in((2,7),(9,30),(50,120)):
-        f=np.fft.fftfreq(S)*S; k=np.hypot(*np.meshgrid(f,f)); s=np.fft.fft2(r.randn(S,S))*((k>=lo)&(k<=hi)); n=np.real(np.fft.ifft2(s)); ch.append(np.clip(.5+n/n.std()*.2,0,1))
-    save(f'{G}/art/tex/noise.png',(np.dstack(ch)*255).astype(np.uint8))
-def plat(reg):
-    base,hi,ac=PAL[reg]; a=Art(240,48,ord(reg[0])+3); wood=reg in('village','lantern','water')
-    if reg=='factory':
-        a.shape(a.rect(3,8,234,13,1),hi,ink=2.2,hatch=False)
-        for x in range(12,234,15): a.stroke([(x,9),(x+7,20)],2)
-        a.shape(a.rect(10,20,220,7,1),base,ink=1.8,hatch=False)
-    elif reg in('moon','altar'): a.shape(a.poly([(4,8),(236,7),(229,24),(180,31),(120,27),(60,33),(14,25)]),mixc(hi,'c8b8a8',.25),ink=2.4,gap=7)
-    else:
-        a.shape(a.rect(3,8,234,15,1.5),mixc('8b6a45',hi,.35) if wood else mixc(hi,ac,.3),ink=2.3,gap=8)
-        for x in (62,121,178): a.stroke([(x,9),(x+1,22)],2)
-        for x in(24,204): a.shape(a.poly([(x,22),(x+14,22),(x+7,40)]),base,ink=1.8,hatch=False)
-    a.save(f'{G}/art/tex/plat_{reg}.png')
-    a=Art(240,48,9+ord(reg[0])); r=np.random.RandomState(4)
-    for i in range(12):
-        x=i*20+r.randint(0,6); h=r.randint(26,42); c=dict(village='5d5a35',factory='8a8078',rail='7b8288',altar='8d8a86',moon='a8322c').get(reg,mixc(hi,'303030',.2))
-        a.shape(a.poly([(x-3,48),(x+8+r.randint(-4,4),48-h),(x+20,48)]),c,ink=2,gap=6)
-    a.save(f'{G}/art/tex/spike_{reg}.png')
-# ------------------------------------------------------------ 소품
-PR={}
-def prop(w,h,anchor='floor',regs=(),big=False,layer='back'):
-    def d(f): PR[f.__name__]=(f,w,h,anchor,list(regs),big,layer); return f
+"""소품. 결과: game/art/props/<이름>.webp, game/data/props.json. 원점은 바닥 소품이면 아래 가운데, 매다는 것은 위 가운데, 벽 소품은 가운데"""
+import sys
+from art import *
+PAD=26; SC=1.6; PR={}
+RN=dict(v='village',l='lantern',f='factory',r='rail',w='water',o='observatory',a='altar',m='moon')
+def prop(w,h,an='floor',regs='',big=0,pal_=None):
+    def d(f): PR[f.__name__]=(f,w,h,an,[RN[c] for c in regs],big,pal_ or (RN[regs[0]] if regs else 'lantern')); return f
     return d
-V,LN,FC,RL,WT,OB,AL,MN='village','lantern','factory','rail','water','observatory','altar','moon'
-@prop(96,190,regs=())
-def save_lamp(a):
-    a.glow(48,46,46,'ffd27a',.75); a.shape(a.rect(44,66,9,112),'3c3338',ink=2); a.shape(a.poly([(24,190),(34,174),(63,174),(73,190)]),'4a4046',ink=2.2)
-    a.shape(a.poly([(30,28),(66,28),(60,68),(36,68)]),'ffd27a',ink=2.2,hatch=False); a.shape(a.poly([(24,29),(48,8),(72,29)]),'4a4046',ink=2.2); a.shape(a.ell(48,50,6,10),'fff2c4',ink=0,hatch=False)
-@prop(96,190)
-def save_lamp_off(a):
-    a.shape(a.rect(44,66,9,112),'3c3338',ink=2); a.shape(a.poly([(24,190),(34,174),(63,174),(73,190)]),'4a4046',ink=2.2)
-    a.shape(a.poly([(30,28),(66,28),(60,68),(36,68)]),'5a5560',ink=2.2); a.shape(a.poly([(24,29),(48,8),(72,29)]),'4a4046',ink=2.2)
-@prop(52,58)
-def jar(a): a.shape(a.poly(C([(14,14),(38,14),(48,32),(40,55),(12,55),(4,32)],6,True)),'a8794a',ink=2.3,gap=6); a.shape(a.rect(13,6,26,9,1),'6d4a34',ink=2,hatch=False); a.stroke([(12,32),(26,36),(40,32)],2,'e6c07a')
-@prop(26,26)
-def coin(a): a.shape(a.ell(13,13,10,10),'e6b85a',ink=2.2,hatch=False); a.shape(a.ell(15,11,6,6),'2a2230',ink=0,hatch=False); a.shape(a.ell(17.5,10,5,5),'e6b85a',ink=0,hatch=False)
-@prop(48,40)
-def note(a): a.shape(a.poly([(6,10),(38,4),(44,32),(11,37)]),'e8dcbc',ink=2,hatch=False); [a.stroke([(13,14+k*6),(36,10+k*6)],1.4,'5a4a44') for k in range(4)]
-@prop(60,72)
-def relic(a): a.glow(30,36,30,'ffe2a0',.5); a.shape(a.rect(12,30,36,32,2),'7a5238',ink=2.3,gap=6); a.shape(a.poly([(10,31),(16,16),(44,16),(50,31)]),'94653f',ink=2.3,gap=6); a.shape(a.rect(26,34,9,11),'e6b85a',ink=1.6,hatch=False)
-@prop(70,90)
-def shard(a): a.glow(35,45,35,'ff4a3a',.8); a.shape(a.poly([(34,8),(50,34),(44,78),(30,84),(18,50)]),'c22f2c',ink=2.6,gap=6); a.stroke([(34,10),(33,48),(30,82)],2.2,'ff9a80')
-@prop(72,72)
-def crate(a): a.shape(a.rect(5,6,62,62,1),'8a6440',ink=2.6,gap=8); a.stroke([(8,10),(64,64)],4,taper=False); a.ink(a.rect(12,13,48,48),2)
-@prop(58,74,regs=(V,LN,FC,RL,WT))
-def barrel(a): a.shape(a.poly(C([(10,6),(48,6),(54,38),(48,71),(10,71),(4,38)],5,True)),'7c5535',ink=2.4,gap=7); a.stroke([(5,24),(53,24)],4,'3a3036',False); a.stroke([(5,54),(53,54)],4,'3a3036',False)
-@prop(96,96,'floor')
-def boulder(a): rock(a,48,52,86,84,'6a6560',ink=2.6)
-@prop(300,250,big=True)
-def shop(a):
-    a.shape(a.rect(46,120,210,112,2),'5b3d34',ink=2.4); a.shape(a.poly([(14,126),(66,38),(236,38),(288,126)]),'a34a35',ink=2.8,gap=9)
-    for k in range(4): a.wash(a.poly([(40+k*62,122),(76+k*44,42),(92+k*44,42),(70+k*62,122)]),'e0c48e',alpha=.85)
-    a.ink(a.poly([(14,126),(66,38),(236,38),(288,126)]),2.8); a.shape(a.rect(34,180,234,20,1),'8a6440',ink=2.6)
-    for x,c in((62,'6d8a86'),(94,'c98a4a'),(126,'8a5a7a'),(170,'d2b26a'),(212,'6a7a50')): a.shape(a.ell(x,170,11,13),c,ink=2,hatch=False)
-    for x in(66,232): a.shape(a.ell(x,226,22,22),'6d4a34',ink=2.6); a.shape(a.ell(x,226,6,6),'2c2226',ink=0,hatch=False)
-    lantern(a,30,132,.9); lantern(a,272,132,.9)
-@prop(420,240,big=True)
-def station(a):
-    a.shape(a.rect(8,206,404,30,1),'6b6460',ink=2.6)
-    for x in(44,368): a.shape(a.rect(x,60,12,148,1),'5a4336',ink=2.4)
-    a.shape(a.poly([(10,64),(60,20),(360,20),(412,64)]),'5d3a34',ink=2.8,gap=9); a.shape(a.rect(134,78,152,42,1),'e2d3ac',ink=2.6,hatch=False)
-    a.shape(a.rect(96,176,110,10,1),'7c5535',ink=2.2); a.shape(a.rect(104,186,8,20),'5a4336',ink=1.8); a.shape(a.rect(190,186,8,20),'5a4336',ink=1.8); lantern(a,322,70,.9)
-@prop(120,150,regs=())
-def well(a): 
-    a.shape(a.rect(16,84,88,62,2),'7b7468',ink=2.6,gap=7); [a.stroke([(18,104+k*20),(102,104+k*20)],2) for k in range(2)]
-    a.shape(a.rect(20,30,8,56),'6d4a34',ink=2.2); a.shape(a.rect(92,30,8,56),'6d4a34',ink=2.2); a.shape(a.poly([(4,34),(60,4),(116,34)]),'7b4638',ink=2.6,gap=8); a.stroke([(60,30),(60,70)],2,taper=False); a.shape(a.rect(52,66,16,14),'8a6440',ink=2,hatch=False)
-@prop(72,150,regs=())
-def irondoor(a):
-    a.shape(a.rect(5,4,62,144,1),'4c4a52',ink=3,gap=8); [a.shape(a.ell(x,y,3.5,3.5),'8d8a90',ink=1.2,hatch=False) for x in(14,58) for y in(16,52,98,136)]; a.shape(a.ell(48,78,7,7),'c7a766',ink=2,hatch=False); a.stroke([(8,74),(64,74)],3,taper=False)
-@prop(78,150,regs=())
-def crackwall(a):
-    for i,(x,y,w,h) in enumerate([(3,2,40,36),(42,2,33,44),(3,38,32,40),(35,46,40,34),(3,78,44,36),(47,80,28,38),(3,114,34,34),(37,116,38,32)]): a.shape(a.rect(x,y,w,h,3),['7d756b','8a8174','6f675f'][i%3],ink=2.6,gap=6)
-    a.stroke([(40,4),(30,40),(46,70),(28,104),(42,146)],4.5); a.stroke([(30,40),(8,58)],3); a.stroke([(46,70),(72,88)],3)
-# 마을
-@prop(330,330,regs=(V,),big=True)
-def cottage(a): house(a,40,328,240,200,'9b8157','7c3f31',3,.6); a.shape(a.rect(130,238,54,90,1),'5b3d2e',ink=2.6); a.shape(a.rect(236,60,30,70),'6f5a4a',ink=2.4)
-@prop(170,86,regs=(V,))
-def fence(a): [a.shape(a.poly([(x,86),(x,22),(x+7,10),(x+14,22),(x+14,86)]),'8a6d48',ink=2,gap=6) for x in range(6,160,30)]; a.shape(a.rect(2,36,164,9,1),'7a5e3e',ink=2,hatch=False)
-@prop(170,110,regs=(V,))
-def haycart(a): a.shape(a.poly(C([(20,64),(40,22),(84,8),(132,24),(150,64)],6)),'c9a35a',ink=2.4,gap=5); a.shape(a.rect(10,62,150,18,1),'7a5538',ink=2.4); a.shape(a.ell(48,86,21,21),'6d4a34',ink=2.6); a.shape(a.ell(48,86,5,5),'2c2226',ink=0,hatch=False)
-@prop(190,120,regs=(V,))
-def ritetable(a):
-    a.shape(a.rect(10,62,170,14,1),'5b3a34',ink=2.4); [a.shape(a.rect(x,76,10,44),'4a302c',ink=2) for x in(20,160)]
-    for x in(40,95,150): a.shape(a.ell(x,56,15,7),'c9b892',ink=1.8,hatch=False); a.shape(a.rect(x-3,26,6,26),'e4dcc4',ink=1.5,hatch=False)
-    a.shape(a.ell(95,28,24,24),'1c1820',ink=2.4,hatch=False); a.ink(a.ell(95,28,20,20),2,c=col('ffd27a'))
-@prop(76,60,regs=(V,LN,OB))
-def pots(a): [ (a.shape(a.poly([(x,34),(x+24,34),(x+20,58),(x+4,58)]),'a65f3f',ink=2,gap=5),[a.stroke([(x+12,34),(x+12+d,34-q)],3,'4f6b3c') for d,q in((-9,18),(0,26),(9,16))]) for x in(6,42)]
-@prop(230,110,'ceil',regs=(V,LN))
-def laundry(a):
-    p=C([(2,6),(110,30),(228,6)],14); a.stroke(p,2,taper=False)
-    for k,c in zip((4,9,14,19,24),('c9b892','a86a52','7d8a8a','cdb27a','8d7a94')): a.shape(a.rect(p[k][0]-14,p[k][1],28,40+k%7*4,3),c,ink=1.9,gap=6)
-# 등불 거리
-@prop(60,120,'ceil',regs=(LN,V))
-def hanglamp(a): lantern(a,30,58,1.35,'ffb648',58,.0); a.glow(30,82,30,'ffb648',.45)
-@prop(96,220,regs=(LN,))
-def streetlamp(a): a.shape(a.rect(43,52,10,164),'3a2c30',ink=2.4); a.stroke(C([(48,54),(48,20),(80,18)],8),6,'3a2c30',False); lantern(a,78,22,1.2,'ffb648',0,.0); a.glow(76,40,20,'ffb648',.4)
-@prop(260,190,regs=(LN,),big=True)
-def stall(a): 
-    a.shape(a.rect(20,118,220,66,2),'6d4531',ink=2.6); [a.shape(a.rect(x,40,9,80),'4d3030',ink=2) for x in(26,226)]
-    a.shape(a.poly([(6,54),(26,14),(234,14),(254,54)]),'b8793a',ink=2.6,gap=8); [a.shape(a.ell(48+k*28,110,12,10),c,ink=2,hatch=False) for k,c in enumerate(('c2542f','d99a3c','7a8a45','c2542f','b88a5a','8a4a3a','d99a3c'))]
-@prop(320,360,regs=(LN,),big=True)
-def tenement(a): house(a,20,358,270,320,'6d4531','3a2028',3,.7,'flat'); a.shape(a.rect(120,268,60,90),'3a2028',ink=2.6); [a.shape(a.rect(30,y,250,8,1),'4d3030',ink=2,hatch=False) for y in(140,240)]
-@prop(70,86,'wall',regs=(LN,))
-def poster(a): a.shape(a.rect(5,5,58,74,3),'d9c08e',ink=2,hatch=False); a.shape(a.ell(34,30,14,14),'b03a2e',ink=1.8,hatch=False); [a.stroke([(14,54+k*8),(54,54+k*8)],2) for k in range(3)]
-# 공장
-@prop(300,330,regs=(FC,),big=True)
-def boiler(a):
-    a.shape(a.rect(40,60,220,262,3),'7c4632',ink=3,gap=10); a.shape(a.ell(150,62,110,48,0,180,360),'8f5a3e',ink=3); a.shape(a.ell(150,240,48,48),'2a1512',ink=3,hatch=False); a.glow(150,244,60,'ff7a35',.8)
-    [a.stroke([(x,196),(x,286)],4,'3a2420',False) for x in(126,150,174)]; a.shape(a.ell(150,120,28,28),'d8c39a',ink=2.6,hatch=False); a.stroke([(150,120),(166,106)],3,'a02c22'); pipe(a,[(230,60),(230,10),(300,10)],22,'8a5236')
-@prop(150,150,'wall',regs=(FC,))
-def wallgear(a): gear(a,75,75,70,'8a5236',14,2.8)
-@prop(90,170,regs=(FC,))
-def valve(a): pipe(a,[(45,170),(45,60)],22,'6d4136'); a.ink(a.ell(45,42,30,30),7,c=col('a63a2c')); [a.stroke([(45,42),(45+28*np.cos(t),42+28*np.sin(t))],5,'a63a2c',False) for t in(0,1.57,3.14,4.71)]; a.shape(a.ell(45,42,7,7),'d8c39a',ink=2,hatch=False)
-@prop(120,170,'ceil',regs=(FC,RL))
-def pipedrop(a): pipe(a,[(30,-5),(30,90),(92,90),(92,150)],24,'7d4a38',2.4)
-@prop(130,120,regs=(FC,))
-def coalheap(a): a.shape(a.poly(C([(2,118),(30,64),(66,30),(100,66),(128,118)],6)),'2f2a2e',ink=2.6,gap=6)
-# 철로
-@prop(430,210,regs=(RL,),big=True)
-def traincar(a):
-    a.shape(a.rect(12,34,406,130,2),'7a3f38',ink=3,gap=10); a.shape(a.rect(2,20,426,18,2),'4a3a3e',ink=2.8); 
-    [a.shape(a.rect(36+k*76,62,50,46,1),'e8c67c' if k in(1,3) else '27323a',ink=2.4,hatch=False) for k in range(5)]; a.shape(a.rect(12,132,406,9),'d2a75a',ink=1.6,hatch=False)
-    [ (a.shape(a.ell(x,182,25,25),'3c444c',ink=3),a.shape(a.ell(x,182,6,6),'9aa4aa',ink=1.6,hatch=False)) for x in(74,134,296,356)]
-@prop(70,230,regs=(RL,))
-def signal(a): a.shape(a.rect(30,52,10,176),'3f4a52',ink=2.4); a.shape(a.rect(14,6,42,74,2),'2c343a',ink=2.8); a.shape(a.ell(35,26,12,12),'c2402f',ink=2,hatch=False); a.shape(a.ell(35,58,12,12),'4a4438',ink=2,hatch=False)
-@prop(190,60,regs=(RL,))
-def sleepers(a): [a.shape(a.rect(8+k*8,40-k*14,160,15,2),'6d5240',ink=2.3,gap=8) for k in range(3)]
-@prop(130,90,regs=(RL,FC))
-def handcart(a): a.shape(a.poly([(10,20),(120,20),(106,64),(24,64)]),'56616a',ink=2.8); [a.shape(a.ell(x,74,14,14),'2f363c',ink=2.4) for x in(36,94)]
-@prop(100,84,'wall',regs=(RL,))
-def railsign(a): a.shape(a.rect(6,14,88,46,1),'dcd3b4',ink=2.6,hatch=False); a.shape(a.poly([(22,30),(58,30),(58,22),(80,37),(58,52),(58,44),(22,44)]),'2c343a',ink=0,hatch=False)
-# 물
-@prop(300,120,regs=(WT,),big=True)
-def boat(a): a.shape(a.poly(C([(6,40),(40,96),(150,112),(262,96),(294,30),(270,52),(150,62),(34,52)],5)),'7a5a3e',ink=3,gap=8); a.shape(a.rect(120,46,60,10),'5b4330',ink=2.2); a.stroke([(196,8),(250,74)],6,'8a6a48',False)
-@prop(80,200,regs=(WT,))
-def pierpost(a): a.shape(a.rect(28,14,24,186,2),'5b4a3a',ink=2.8); a.stroke([(24,50),(56,58)],6,'c4b48a',False); a.stroke([(24,60),(56,68)],6,'c4b48a',False); a.shape(a.ell(40,14,16,7),'7b6650',ink=2.2,hatch=False)
-@prop(120,150,regs=(WT,))
-def kelp(a): [a.shape(a.poly(C([(20+k*22,150),(10+k*22,100),(30+k*22,60),(16+k*24,14+k*8),(36+k*22,62),(24+k*22,104),(34+k*22,150)],5)),('2f6b58','3f8268','275a4e')[k%3],ink=2,gap=7) for k in range(4)]
-@prop(110,170,'ceil',regs=(WT,))
-def stalactite(a): a.shape(a.poly(C([(4,-4),(30,60),(50,166),(66,70),(106,-4)],6)),'2f595a',ink=2.8,gap=7)
-@prop(150,96,'wall',regs=(WT,))
-def net(a): [a.stroke(C([(6+k*22,4),(20+k*18,50),(14+k*22,92)],8),1.8,'b8a98a',False) for k in range(7)]; [a.stroke(C([(6,10+k*20),(74,26+k*18),(146,8+k*20)],8),1.8,'b8a98a',False) for k in range(4)]
-# 천문대
-@prop(330,300,regs=(OB,),big=True)
-def telescope(a):
-    a.shape(a.poly([(120,298),(160,160),(180,160),(226,298),(206,298),(170,190),(140,298)]),'4a3f3a',ink=2.8); a.shape(a.poly([(60,214),(44,180),(250,42),(280,92)]),'c7a766',ink=3,gap=9); a.shape(a.poly([(246,44),(264,30),(300,88),(280,98)]),'9a7c46',ink=2.8); a.shape(a.poly([(40,206),(28,186),(48,174),(62,204)]),'5a4f7c',ink=2.4); a.shape(a.ell(170,160,16,16),'e4b65c',ink=2.4,hatch=False)
-@prop(190,240,regs=(OB,))
-def bookshelf(a):
-    a.shape(a.rect(5,5,180,232,1),'4e3a3a',ink=3); r=np.random.RandomState(a.seed)
-    for j in range(4):
-        a.wash(a.rect(14,14+j*56,162,48),'251f2e',edge=0); x=16
-        while x<164:
-            w=r.randint(9,18); h=r.randint(32,46)
-            if r.rand()<.85: a.shape(a.rect(x,62+j*56-h,w,h),('7a4a4a','4f6480','b8975a','5d7a5c','83608a')[r.randint(5)],ink=1.5,gap=6)
-            x+=w+1
-@prop(130,170,regs=(OB,))
-def orrery(a): a.shape(a.rect(60,90,9,74),'9a7c46',ink=2.2); a.shape(a.poly([(34,170),(48,156),(82,156),(96,170)]),'6d5a3a',ink=2.4); [a.ink(a.ell(65,62,q,q*.62,18),2.6,c=col('c7a766')) for q in(58,40,22)]; a.shape(a.ell(65,62,9,9),'ffcf70',ink=2,hatch=False); a.shape(a.ell(111,44,7,7),'d9d2c0',ink=1.8,hatch=False); a.shape(a.ell(38,46,5,5),'b03a2e',ink=1.6,hatch=False)
-@prop(190,110,regs=(OB,))
-def desk(a): a.shape(a.rect(6,44,178,14,1),'6d4a3a',ink=2.6); [a.shape(a.rect(x,58,12,52),'553a30',ink=2.2) for x in(16,162)]; a.shape(a.poly([(50,40),(110,34),(116,44),(54,46)]),'e8dcbc',ink=1.8,hatch=False); a.shape(a.rect(140,22,8,22),'e4dcc4',ink=1.6,hatch=False); a.shape(a.ell(144,17,4,7),'ffc56b',ink=0,hatch=False)
-@prop(150,120,'wall',regs=(OB,))
-def starchart(a):
-    a.shape(a.rect(6,6,138,106,2),'2c2850',ink=2.6,hatch=False); r=np.random.RandomState(3); p=r.randint(20,100,(9,2))*np.array([1.25,.9]); a.stroke(p[:5],1.4,'c7a766',False); a.stroke(p[5:],1.4,'c7a766',False); [a.wash(a.ell(x,y,3,3),'fff0c0',edge=0) for x,y in p]
-@prop(110,170,'wall',regs=(OB,LN))
-def window(a): arch(a,4,166,102,160,'5a4f7c',12,2.4); a.shape(a.poly([(17,164),(17,58),(30,28),(55,18),(80,28),(93,58),(93,164)]),'e9c46f',ink=2,hatch=False); a.stroke([(55,18),(55,164)],4,'3a3562',False); a.stroke([(17,90),(93,90)],4,'3a3562',False)
-# 제단
-@prop(150,290,regs=(AL,),big=True)
-def statue(a):
-    a.shape(a.rect(20,240,110,48,2),'56555c',ink=2.8); a.shape(a.poly(C([(40,242),(34,150),(52,90),(98,90),(116,150),(110,242)],6)),'6d6b70',ink=2.8,gap=8); a.shape(a.ell(75,62,28,32),'77757a',ink=2.8); a.stroke([(56,60),(94,60)],8,'4a4a52',False); a.shape(a.ell(75,170,20,20),'2a2a33',ink=2.4,hatch=False); a.ink(a.ell(75,170,15,15),2,c=col('c9a35a'))
-@prop(130,80,regs=(AL,V))
-def candles(a): [ (a.shape(a.rect(x,78-h,13,h),'d8cbb0',ink=2,gap=5),a.wash(a.ell(x+6,72-h,4,8),'ffb95c',edge=0)) for x,h in((8,32),(30,52),(54,40),(78,58),(102,28))]; a.glow(66,30,60,'ff9a4a',.35)
-@prop(84,110,regs=(AL,))
-def urn(a): a.shape(a.poly(C([(26,14),(58,14),(76,48),(60,104),(24,104),(8,48)],6,True)),'5f5d66',ink=2.6,gap=7); a.stroke([(10,48),(42,56),(74,48)],3.5,'c9a35a')
-@prop(70,220,'ceil',regs=(AL,FC))
-def chain(a): [a.ink(a.ell(35+(k%2)*2,12+k*22,(9,5)[k%2],14),4,c=col('77757a')) for k in range(9)]
-@prop(170,200,regs=(AL,))
-def brokenpillar(a): a.shape(a.poly([(44,198),(44,60),(70,36),(92,64),(124,44),(124,198)]),'62616a',ink=3,gap=9); a.shape(a.rect(30,176,108,22,2),'56555c',ink=2.6)
-@prop(190,300,big=True)
-def cagedoor(a): a.shape(a.rect(6,4,178,294,2),'2a2a32',ink=3.2,hatch=False); [a.shape(a.rect(x,10,11,286),'6a6870',ink=2.4,gap=6) for x in range(20,176,28)]; [a.shape(a.rect(8,y,174,13),'5a585f',ink=2.4) for y in(76,206)]; a.shape(a.rect(80,126,32,40,1),'c9a35a',ink=2.8,gap=6)
-# 붉은 달 / 등반
-@prop(120,170,regs=(MN,))
-def redcrystal(a): a.glow(60,110,60,'ff4a3a',.35); [a.shape(a.poly([(x-w,168),(x-w*.5,168-h*.75),(x+d,168-h),(x+w*.7,168-h*.6),(x+w,168)]),c,ink=2.6,gap=6) for x,w,h,d,c in((34,18,90,-8,'8a2424'),(86,20,112,14,'a52c28'),(60,22,156,2,'c23a30'))]
-@prop(200,110,regs=(MN,))
-def redroot(a): [a.shape(a.line(C(p,8),w),'7d1f22',ink=2.4,gap=6) for p,w in(([(4,108),(50,60),(110,84),(196,40)],15),([(30,108),(80,36),(140,20),(186,70)],10),([(90,108),(120,60),(160,104)],9))]
-@prop(230,150,'ceil',regs=(MN,))
-def redvine(a): [a.shape(a.line(C([(x,-6),(x+d,50),(x-d,h)],8),9),'7d1f22',ink=2.2,gap=6) for x,d,h in((30,12,130),(80,-14,90),(130,16,144),(190,-10,104))]
-@prop(340,240,big=True)
-def moonengine(a): 
-    a.shape(a.rect(30,200,280,38,1),'5d4a3c',ink=3); gear(a,84,170,56,'a07c48',14,2.8); gear(a,252,176,46,'8a6a48',12,2.8); a.shape(a.rect(120,40,96,162,2),'6a5f9c',ink=3,gap=9); a.shape(a.poly([(112,44),(168,4),(224,44)]),'c7a766',ink=3); a.shape(a.rect(144,110,48,90),'221f3c',ink=2.6,hatch=False)
+def P(z=.62,a=.95): p=dict(pal(z)); p['a']=a; p['l']=HI; p['f']=mix(p['f'],HAZE,.10); p['f2']=mix(AIR,HAZE,.55); return p
+def solid(k,q,p,hi=1,w=2.6): 
+    y=np.asarray(q)[:,1]; k.fill(q,'',1,sh=k.grad((0,y.min()),(0,y.max()),[(p['f2'],1),(p['f'],1),(mix(p['f'],K,.5),1)],[0,.55,1])); mottle(k,q,[HI,K],.12,8,(6,24)); k.outline(q,w,K)
+def box(k,x0,y0,x1,y1,p): solid(k,[(x0,y0),(x1,y0),(x1,y1),(x0,y1)],p); k.line([(x0+1,y0+1),(x1-1,y0+1)],2.2,HI,.9,.7,.7); k.line([(x0+1.4,y0+1),(x0+1.4,y1)],1.4,HI,.5,1,.2)
+# ---- 공용
+def _lamp(k,on):
+    p=P(); q=spline([(-22,0),(-20,-6),(-9,-10),(-6,-20),(-5,-70),(-8,-78),(8,-78),(5,-70),(6,-20),(9,-10),(20,-6),(22,0)],n=6); solid(k,q,p); k.line([(-3,-18),(-3,-72)],1.6,HI,.7)
+    for y in np.arange(-66,-22,6): k.line(spline([(-5,y+2),(0,y),(5,y-2)]),1.3,HI,.45,.2,.2)
+    for d in(-1,1): curl(k,d*18,-10,8,0 if d>0 else np.pi,d,2.4,HI,.8); curl(k,d*20,-84,9,0 if d>0 else np.pi,-d,3,K); curl(k,d*20,-84,9,0 if d>0 else np.pi,-d,1.4,HI,.8); leaf(k,d*5,-76,-np.pi/2+d*.9,16,K,HI)
+    emblem(k,0,-44,8,p,AMB if on else HI); lantern(k,0,-106,1.7,1.1 if on else 0,0,p)
+@prop(48,146)
+def save_lamp(k): _lamp(k,1)
+@prop(48,146)
+def save_lamp_off(k): _lamp(k,0)
+@prop(30,34)
+def jar(k):
+    p=P(); q=spline([(-7,-33),(-6,-27),(-14,-18),(-12,-4),(-7,0),(7,0),(12,-4),(14,-18),(6,-27),(7,-33)],n=6); solid(k,q,p); k.line(ell(0,-33,7,2.4,20),2,HI,.9,1,1); k.line(spline([(-12,-18),(-10,-6)]),1.6,HI,.7); k.line(spline([(-13,-17),(0,-13),(13,-17)]),1.5,AMB,.7,.4,.4); k.line(spline([(-12,-11),(0,-7),(12,-11)]),1.3,HI,.5,.4,.4); emblem(k,0,-20,3.6,p)
+@prop(16,16,'wall')
+def coin(k): k.glow(0,0,16,'ffd98a',.35); k.fill(ell(0,0,7,7),'d9a84e'); k.outline(ell(0,0,7,7),2,K); k.fill(ell(1.4,-1,4.4,4.4),'fbe6ac'); k.fill(ell(2.8,-1.6,3.6,3.6),'a87428'); k.line(ell(0,0,5.8,5.8,12,np.pi,1.6*np.pi),1.2,'fff6da',.9)
+@prop(34,30)
+def note(k):
+    k.glow(0,-12,34,'fff0c8',.28); q=[(-14,-3),(-10,-25),(13,-21),(10,0)]; k.fill(q,'d9cba8'); k.outline(q,2.2,K); [k.line([(-9+i*.6,-20+i*5),(8-i*.4,-17+i*5)],1.4,'5a4c3a',.85,.8,.4) for i in range(4)]; k.fill([(13,-21),(6,-22),(8,-15)],'a89a78')
+@prop(30,34)
+def relic(k): k.glow(0,-16,40,'ffd98a',.4); emblem(k,0,-17,11,P(),'ffe0a0'); k.line(spline([(-9,-26),(-14,-36),(0,-42),(14,-36),(9,-26)]),1.6,'ffe0a0',.8,.6,.6)
+@prop(30,36)
+def shard(k): 
+    k.glow(0,-17,44,'ff6a5a',.42); q=[(0,-36),(9,-22),(6,-4),(-4,0),(-10,-14),(-6,-28)]; k.fill(q,'8e1f2c'); k.fill([(0,-36),(9,-22),(1,-15)],'ff9a86',.85); k.fill([(0,-36),(1,-15),(-6,-28)],'d8483f',.9); k.fill([(9,-22),(6,-4),(1,-15)],'b0303a'); k.outline(q,2,K); k.line([(1,-15),(-4,0)],1.4,'ffc0ae',.7)
+@prop(46,44)
+def crate(k):
+    p=P(); box(k,-22,-42,22,0,p); k.line([(-20,-40),(20,-2)],6,p['f2'],1,1,1); k.line([(-20,-40),(20,-2)],1.5,HI,.6,.8,.8)
+    for y in(-40,-3): k.line([(-22,y),(22,y)],6,p['f2'],1,1,1); k.line([(-22,y-2.6),(22,y-2.6)],1.6,HI,.8,.7,.7)
+    for x in(-18,18): k.line([(x,-42),(x,0)],5,p['f2'],1,1,1); [k.fill(ell(x,y,1.3,1.3,8),K) for y in(-39,-3)]
+    for x in(-9,1,10): k.line([(x,-36),(x+1,-8)],1.2,HI,.3)
+@prop(36,48,regs='vlfrw')
+def barrel(k):
+    p=P(); q=spline([(-12,-46),(-17,-34),(-17,-12),(-12,0),(12,0),(17,-12),(17,-34),(12,-46)],True,8); solid(k,q,p); [k.line(spline([(x*.7,-45),(x,-23),(x*.7,-1)]),1.3,HI,.4) for x in(-10,-4,3,9)]
+    for y in(-36,-12): k.line(spline([(-16,y),(0,y+4),(16,y)]),4.4,K,1,1,1); k.line(spline([(-15,y-1),(0,y+3),(15,y-1)]),1.5,HI,.8,.4,.4)
+    k.line(ell(0,-45,12,3.4,24),2,HI,.9,1,1)
+@prop(120,110)
+def boulder(k): rock(k,[(-58,0),(-54,-40),(-36,-84),(2,-106),(38,-92),(56,-46),(58,0)],P(),12); [vine(k,x,-88,40,K,HI,1,.5) for x in(-20,14)]
+@prop(230,170,big=1)
+def shop(k):   # 도만의 천막
+    p=P(); 
+    for x in(-96,96): k.line([(x,0),(x*.98,-126)],7,K,1,1,1); k.line([(x-2,0),(x*.98-2,-126)],1.6,HI,.7)
+    for i in range(8): x=-112+i*28; q=spline([(x*.62,-164),(x,-118),(x+4,-104),(x+14,-98),(x+24,-104),(x+28,-118),((x+28)*.62,-164)],n=5); k.fill(q,'',1,sh=k.grad((0,-164),(0,-98),[(('7c4a3a','32406a')[i%2],1),(('4a2a26','1c2444')[i%2],1)])); k.outline(q,2.4,K); k.line(q[:12],1.4,HI,.6)
+    k.line([(-72,-164),(72,-164)],6,K,1,1,1); emblem(k,0,-140,9,p,AMB); box(k,-86,-44,60,0,p); [k.line([(x,-40),(x+1,-3)],1.3,HI,.35) for x in range(-78,58,13)]; k.line([(-92,-46),(66,-46)],7,p['f2'],1,1,1); k.line([(-92,-49),(66,-49)],1.8,HI,.9)
+    for x,h in((-76,20),(-62,13),(-46,24),(40,18),(52,12)): q=spline([(x-3,-50-h),(x-7,-50-h*.5),(x-5,-50),(x+5,-50),(x+7,-50-h*.5),(x+3,-50-h)],n=5); solid(k,q,p,w=1.8); k.line([(x-5,-52),(x-5,-50-h*.5)],1.1,HI,.7)
+    for x,s in((-70,.8),(-30,1),(30,.9),(76,.75)): lantern(k,x,-82,s,1,14,p)
+    k.line([(-92,-110),(92,-110)],2,K,1,1,1)
+@prop(300,150,big=1,pal_='rail')
+def station(k):
+    p=P(); 
+    for x in(-120,0,120): k.line([(x,0),(x,-118)],8,K,1,1,1); k.line([(x-2,0),(x-2,-118)],1.7,HI,.7); [curl(k,x+d*18,-106,12,0 if d>0 else np.pi,d,3,K) or curl(k,x+d*18,-106,12,0 if d>0 else np.pi,d,1.4,HI,.7) for d in(-1,1)]
+    q=spline([(-150,-112),(-110,-126),(0,-146),(110,-126),(150,-112)]); q=np.concatenate([q,[(146,-104),(-146,-104)]]); solid(k,q,p); [k.line([(x,-105),(x+3,-96),(x+6,-105)],1.6,HI,.7,1,1) for x in range(-142,140,9)]
+    box(k,-54,-94,54,-70,p); emblem(k,-38,-82,6,p,AMB); [k.line([(-22+i*13,-82),(-14+i*13,-82)],3,HI,.7) for i in range(5)]
+    for x in(-60,60): lantern(k,x,-80,.95,1,14,p)
+    box(k,-100,-22,-30,-16,p); [k.line([(x,-16),(x,0)],4,K,1,1,1) for x in(-94,-36)]
+@prop(96,86,regs='')
+def well(k):
+    p=P(); 
+    for d in(-1,1): k.line([(d*36,-30),(d*32,-78)],7,K,1,1,1); k.line([(d*36-2,-30),(d*32-2,-78)],1.6,HI,.7)
+    q=spline([(-48,-66),(-26,-76),(0,-90),(26,-76),(48,-66)]); k.fill(np.concatenate([q,[(0,-68)]]),K); k.line(q,2.2,HI,.9); k.line([(0,-74),(0,-44)],1.6,HI,.7); box(k,-42,-34,42,0,p); bricks(k,0,-30,76,30,p,30); k.line([(-46,-35),(46,-35)],7,p['f2'],1,1,1); k.line([(-46,-38),(46,-38)],1.8,HI,.9)
+@prop(48,144,pal_='altar')
+def irondoor(k):
+    p=P(); box(k,-24,-144,24,0,p); [k.line([(-24,y),(24,y)],6,K,1,1,1) or k.line([(-24,y-2),(24,y-2)],1.5,HI,.8) or [k.fill(ell(x,y,2,2,8),HI,.8) for x in(-18,-6,6,18)] for y in(-134,-72,-10)]; emblem(k,0,-104,11,p); [k.line([(x,-64),(x,-18)],1.6,HI,.5) for x in(-12,0,12)]; k.outline(ell(14,-86,4,5),2,HI)
+@prop(48,144)
+def crackwall(k): k.fill([(-24,-144),(24,-144),(24,0),(-24,0)],K,.01)
+# ---- 고향 마을
+@prop(204,262,regs='v',big=1)
+def cottage(k): house(k,0,2,122,92,P(.5,.85),.75,.0)
+@prop(120,46,regs='v')
+def fence(k):
+    p=P(); [k.line([(-58,y),(58,y+3)],5,K,1,1,1) or k.line([(-58,y-1.6),(58,y+1.4)],1.4,HI,.7) for y in(-32,-14)]
+    for i,x in enumerate(range(-52,60,17)): d=k.r.uniform(-3,3); q=[(x-4,0),(x-4+d,-40),(x+d,-47),(x+4+d,-40),(x+4,0)]; solid(k,q,p,w=2); k.line([(x-2.6,-2),(x-2.6+d,-38)],1.4,HI,.7)
+@prop(120,80,regs='v')
+def haycart(k): 
+    p=P(); q=spline([(-50,-34),(-44,-62),(-14,-78),(20,-74),(46,-56),(50,-34)],n=8); k.fill(q,'5c4a34'); k.outline(q,2.4,K); hatch(k,q,26,4,'e0c08a',.7,1); k.line([(-56,-34),(60,-30)],8,K,1,1,1); k.line([(-56,-37),(60,-33)],1.7,HI,.8); [gear_w(k,x,-17,17,p) for x in(-26,26)]
+def gear_w(k,x,y,r,p): 
+    k.outline(ell(x,y,r,r),4.4,K); k.outline(ell(x,y,r,r),1.4,HI,.8); [k.line([(x,y),(x+r*np.cos(t),y+r*np.sin(t))],3,K,1,1,1) or k.line([(x,y),(x+r*np.cos(t),y+r*np.sin(t))],1.1,HI,.6) for t in np.linspace(0,6.28,8,endpoint=False)]; k.fill(ell(x,y,4,4),K); k.outline(ell(x,y,4,4),1.3,HI,.9)
+@prop(110,70,regs='v')
+def ritetable(k):
+    p=P(); box(k,-48,-34,48,-27,p); [k.line([(x,-28),(x*1.05,0)],6,K,1,1,1) or k.line([(x-1.6,-28),(x*1.05-1.6,0)],1.4,HI,.6) for x in(-40,40)]; c=spline([(-30,-34),(-34,-18),(-24,-10),(-10,-16),(0,-8),(12,-16),(24,-10),(33,-18),(30,-34)],n=6); k.fill(c,'5a3040'); k.outline(c,2,K); emblem(k,0,-23,6,p,AMB)
+    for x,h in((-36,16),(-24,10),(26,12),(38,18)): k.line([(x,-34),(x,-34-h)],5,'d8ccb0',1,1,1,.05); k.glow(x,-40-h,20,AMB,.5); k.fill(spline([(x,-35-h),(x-2.6,-39-h),(x,-46-h),(x+2.6,-39-h)],True),HOT)
+    q=spline([(-12,-46),(-8,-36),(8,-36),(12,-46)],n=6); solid(k,q,p,w=2); k.line([(-12,-46),(12,-46)],1.8,HI,.9)
+@prop(70,42,regs='vlo')
+def pots(k): 
+    k.c.save(); k.c.translate(-18,0); jar(k); k.c.restore(); k.c.save(); k.c.translate(16,0); k.c.scale(1.2,1.2); jar(k); k.c.restore(); fern(k,17,-36,22,1,K,HI,.7); fern(k,15,-36,18,-1,K,HI,.7)
+@prop(170,80,'ceil','vl')
+def laundry(k):
+    t=np.linspace(0,1,30); xs=-84+168*t; ys=2+22*4*t*(1-t); k.line(np.stack([xs,ys],1),2.4,K,1,1,1); k.line(np.stack([xs,ys-1],1),1,HI,.6,1,1)
+    for u,c in((.14,'6a5a78'),(.32,'8a7058'),(.52,'4e5c86'),(.70,'7a4a54'),(.87,'6a6a7a')):
+        x,y=np.interp(u,t,xs),np.interp(u,t,ys); w,h=k.r.uniform(18,28),k.r.uniform(28,48); q=spline([(x-w/2,y),(x-w*.54,y+h*.5),(x-w*.44,y+h),(x,y+h-4),(x+w*.46,y+h+2),(x+w*.54,y+h*.5),(x+w/2,y)],n=5); k.fill(q,'',1,sh=k.grad((0,y),(0,y+h),[(c,1),(mix(c,K,.55),1)])); k.outline(q,2,K); hatch(k,[(x-w*.4,y+2),(x+w*.4,y+2)],h*.55,5,HI,.45,1)
+@prop(36,90,'ceil','lv')
+def hanglamp(k): lantern(k,0,56,1.15,1,36,P())
+@prop(96,176,regs='l')
+def streetlamp(k): lamppost(k,-26,0,168,1.05,P(),1,1)
+@prop(170,130,regs='l',big=1)
+def stall(k):
+    p=P(); [k.line([(x,0),(x,-98)],6,K,1,1,1) or k.line([(x-2,0),(x-2,-98)],1.5,HI,.7) for x in(-68,68)]
+    for i in range(6): x=-84+i*28; q=spline([(x*.8,-126),(x,-94),(x+6,-84),(x+14,-80),(x+22,-84),(x+28,-94),((x+28)*.8,-126)],n=5); k.fill(q,('39508c','1a2648')[i%2]); k.outline(q,2.2,K); k.line(q[:10],1.3,HI,.6)
+    box(k,-74,-42,74,-8,p); [k.line([(x,-38),(x,-11)],1.2,HI,.35) for x in range(-66,70,12)]; k.line([(-80,-44),(80,-44)],6,p['f2'],1,1,1); k.line([(-80,-47),(80,-47)],1.7,HI,.9)
+    for x in range(-60,64,14): k.fill(ell(x,-52,6,5.4,16),k.r.choice(['a4703a','6a7a4a','8a4a40'])); k.outline(ell(x,-52,6,5.4,16),1.6,K); k.line(ell(x,-52,4,3.6,8,np.pi,1.6*np.pi),1,HI,.8)
+    lantern(k,0,-68,.85,1,10,p)
+@prop(212,366,regs='l',big=1)
+def tenement(k): house(k,0,2,126,182,P(.5,.85),.6,.0)
+@prop(40,54,'wall','l')
+def poster(k): q=[(-17,-24),(16,-26),(18,22),(5,20),(-1,26),(-16,23)]; k.fill(q,'8d86a0'); k.outline(q,2,K); emblem(k,0,-8,8,dict(f='8d86a0',a=1),'2a2440'); [k.line([(-11,8+i*5),(11-i*3,7+i*5)],1.8,'2a2440',.8,.8,.4) for i in range(3)]
+# ---- 증기 공장
+@prop(150,150,regs='f',big=1)
+def boiler(k):
+    p=P(); q=spline([(-58,-14),(-64,-60),(-50,-104),(0,-122),(50,-104),(64,-60),(58,-14)],n=8); solid(k,np.concatenate([q,[(58,-10),(-58,-10)]]),p); pipe(k,[(26,-112),(26,-140),(74,-140)],14,p,50)
+    for y in(-94,-32): k.line(spline([(-58,y),(0,y+8),(58,y)]),5,K,1,1,1); k.line(spline([(-58,y-2),(0,y+6),(58,y-2)]),1.5,HI,.8); [k.fill(ell(x,y+7*(1-(x/58)**2),1.8,1.8,8),HI,.9) for x in range(-50,54,14)]
+    k.glow(0,-46,70,AMB,.5); m=ell(0,-48,20,17); k.fill(m,'',1,sh=skia.GradientShader.MakeRadial(skia.Point(0,-42),22,[C(HOT).toColor(),C('ff9a3e').toColor(),C('8a2f14').toColor()],[0,.45,1])); [k.line([(x,-64),(x,-32)],3.4,K,1,1,1) for x in(-10,0,10)]; k.outline(m,5,K); k.outline(m,1.5,HI,.8); gauge_(k,-26,-84,11,p,.8,True); [k.line([(x,-12),(x*1.1,0)],9,K,1,1,1) for x in(-44,44)]; k.line(spline([(-56,-20),(-61,-60),(-48,-100),(-20,-116)]),1.8,HI,.8,.1,.1)
+@prop(110,110,'wall','f')
+def wallgear(k): p=P(.5,.8); gear(k,-10,8,42,p,sp=5); gear(k,34,-32,22,p,sp=4)
+@prop(56,70,regs='f')
+def valve(k): p=P(); pipe(k,[(0,0),(0,-40)],14,p,26); gear_w(k,0,-50,19,p); k.outline(ell(0,-50,19,19),2,AMB,.6)
+@prop(60,120,'ceil','fr')
+def pipedrop(k): p=P(); pipe(k,[(-12,-4),(-12,70),(14,70),(14,104)],14,p,40); k.fill([(4,102),(24,102),(26,112),(2,112)],K); k.line([(4,103),(24,103)],1.5,HI,.8)
+@prop(110,44,regs='f')
+def coalheap(k):
+    for _ in range(40): x=k.r.normal(0,24); x=np.clip(x,-48,48); y=-k.r.uniform(0,1)*34*(1-(abs(x)/54)**1.4); s=k.r.uniform(5,10); q=[(x+s*np.cos(a),y-3+s*.8*np.sin(a)) for a in np.linspace(0,6.28,6,endpoint=False)+k.r.rand()]; k.fill(q,mix(K,AIR,.6)); k.outline(q,1.6,K); k.line(q[3:6],1.3,HI,.6); k.r.rand()<.12 and k.glow(x,y,14,AMB,.6)
+# ---- 끊긴 철로
+@prop(300,130,regs='r',big=1)
+def traincar(k):
+    p=P(); q=spline([(-140,-22),(-142,-96),(-130,-112),(130,-116),(144,-100),(140,-24)],n=5); solid(k,np.concatenate([q,[(140,-20),(-140,-20)]]),p); k.line([(-146,-112),(146,-117)],8,K,1,1,1); k.line([(-146,-115),(146,-120)],1.8,HI,.9)
+    for i,x in enumerate(range(-112,120,45)): b=[(x-14,-54),(x-14,-88),(x+14,-89),(x+14,-54)]; on=i==3; k.fill(b,'c98a48' if on else K); on and k.glow(x,-70,50,AMB,.3); k.outline(b,1.8,HI,.8); k.line([(x,-54),(x,-88)],1.6,K if on else HI,.7,1,1); i==1 and [k.line([(x-10,-58),(x+u,-84)],1.3,HI,.7) for u in(0,8,-6)]
+    k.line([(-140,-44),(140,-44)],1.6,HI,.6,1,1); [k.line([(x,-42),(x,-24)],1.2,HI,.35) for x in range(-132,136,11)]; [gear_w(k,x,-13,13,p) for x in(-104,-68,68,104)]
+@prop(50,160,regs='r')
+def signal(k): p=P(); k.line([(0,0),(0,-150)],8,K,1,1,1); k.line([(-2.4,0),(-2.4,-150)],1.6,HI,.8); [(k.fill(ell(12,y,11,11),K),k.outline(ell(12,y,11,11),1.6,HI,.9),k.fill(ell(12,y,7,7),c),g and k.glow(12,y,46,c,.55)) for y,c,g in((-140,'ff5a44',1),(-114,'2a3a3c',0))]; q=[(-4,-92),(-24,-104),(-22,-96),(-24,-84),(-4,-82)]; solid(k,q,p,w=2); k.fill(spline([(-12,0),(-8,-10),(8,-10),(12,0)],n=4),K)
+@prop(96,30,regs='r')
+def sleepers(k): 
+    p=P(); [box(k,x,y-9,x+w,y,p) or [k.line([(x+4,y-6+i*2.4),(x+w-6,y-6+i*2.4)],1,HI,.35) for i in(0,1)] for x,y,w in((-44,0,84),(-36,-10,78),(-24,-20,56))]
+@prop(110,64,regs='rf')
+def handcart(k): p=P(); solid(k,[(-46,-46),(48,-46),(38,-14),(-36,-14)],p); k.line([(-48,-47),(50,-47)],5,K,1,1,1); k.line([(-48,-49),(50,-49)],1.7,HI,.9); [k.line([(x,-44),(x*.84,-16)],1.3,HI,.5) for x in(-30,-12,8,28)]; [gear_w(k,x,-11,11,p) for x in(-22,22)]; [k.fill(ell(x,-50,9,7,10),K) or k.line(ell(x,-50,8,6,8,np.pi*1.1,np.pi*1.7),1.2,HI,.7) for x in(-26,-8,10,28)]
+@prop(70,54,'wall','r')
+def railsign(k): p=P(); k.line([(0,-30),(0,40)],6,K,1,1,1); solid(k,[(-32,-24),(24,-24),(34,-10),(24,4),(-32,4)],p); k.outline([(-28,-20),(22,-20),(30,-10),(22,0),(-28,0)],1.4,HI,.9); [k.line([(-22+i*12,-10),(-15+i*12,-10)],3,HI,.8) for i in range(4)]
+# ---- 물
+@prop(230,110,regs='w',big=1)
+def boat(k):
+    p=P(); q=spline([(-108,-62),(-84,-20),(-40,-2),(40,-2),(84,-18),(112,-70)],n=8); solid(k,np.concatenate([q,spline([(112,-70),(60,-44),(0,-38),(-60,-42),(-108,-62)],n=6)]),p); [k.line(spline([(-98+i*7,-52+i*13),(0,-28+i*11),(100-i*9,-56+i*14)]),1.5,HI,.6,.2,.2) for i in range(3)]; k.line(spline([(112,-70),(60,-44),(0,-38),(-60,-42),(-108,-62)]),4,p['f2'],1,1,1); k.line(spline([(112,-72),(60,-46),(0,-40),(-60,-44),(-108,-64)]),1.8,HI,.95); k.line([(-20,-38),(-14,-104)],6,K,1,1,.6); k.line([(-22,-38),(-16,-104)],1.4,HI,.7); [k.line(spline([(-14,-100),(x,-70),(x*1.2,-46)]),1.2,HI,.5) for x in(-70,50)]; weed(k,60,-40,40,p,3)
+@prop(50,96,regs='w')
+def pierpost(k): p=P(); [k.line([(x,0),(x+2,-h)],15,K,1,1,1,.05) or k.line([(x-5,0),(x-3,-h)],1.6,HI,.8) or hatch(k,[(x+5,0),(x+6,-h)],8,10,HI,.4,1) or k.fill(ell(x+2,-h,7.4,3),p['f2']) or k.outline(ell(x+2,-h,7.4,3),1.4,HI,.9) for x,h in((-10,90),(12,58))]; k.line(spline([(-16,-60),(0,-54),(20,-58)]),4,'7a6a4a',1,1,1); k.line(spline([(-16,-56),(0,-50),(20,-54)]),4,'5a4c34',1,1,1)
+@prop(70,110,regs='w')
+def kelp(k): [weed(k,x,0,k.r.uniform(60,108),P(),1) for x in(-22,-10,3,14,25)]
+@prop(80,110,'ceil','w')
+def stalactite(k): [stalac(k,x,0,w,h,P()) for x,w,h in((-24,28,60),(20,34,80),(0,40,106))]
+@prop(120,100,'wall','w')
+def net(k):
+    f=lambda u,v:(-56+112*u+6*np.sin(v*5),-46+(84*v+18*np.sin(u*np.pi)*(.4+v*.6)))
+    for i in range(12): k.line([f(i/11,v) for v in np.linspace(0,1,14)],1.6,HI,.45,1,1); k.line([f(u,i/11) for u in np.linspace(0,1,14)],1.6,HI,.45,1,1)
+    [k.fill(ell(*f(u,0),5,4,12),'8a6a44') or k.outline(ell(*f(u,0),5,4,12),1.5,K) for u in(0,.25,.5,.75,1)]
+# ---- 천문대
+@prop(210,190,regs='o',big=1)
+def telescope(k):
+    p=P(); [k.line([(6,-84),(x,0)],7,K,1,1,.6) or k.line([(4,-84),(x-2,0)],1.6,HI,.8) for x in(-40,0,52)]; k.fill(ell(6,-86,13,13),K); k.outline(ell(6,-86,13,13),1.8,AMB,.9); k.c.save(); k.c.translate(6,-90); k.c.rotate(-34)
+    for x0,x1,w in((-84,-30,13),(-34,34,18),(30,92,25)): q=[(x0,-w),(x1,-w),(x1,w),(x0,w)]; k.fill(q,'',1,sh=k.grad((0,-w),(0,w),[(mix(HAZE,AMB,.45),1),(p['f'],1),(K,1)])); k.outline(q,2.4,K); k.line([(x0+2,-w*.6),(x1-2,-w*.6)],1.8,'fff0c8',.8); k.line([(x1-5,-w),(x1-5,w)],1.8,AMB,.9,1,1)
+    k.fill(ell(92,0,6,25),mix(HAZE,GLOW,.6)); k.outline(ell(92,0,6,25),2,AMB); k.c.restore()
+@prop(110,170,regs='o')
+def bookshelf(k): shelf(k,0,0,104,150,P(),5,['7a5aa8','b08a5a','4a5a9a','8a4a6a'])
+@prop(110,130,regs='o')
+def orrery(k): p=P(); k.fill(spline([(-26,0),(-20,-8),(-6,-12),(-4,-34),(4,-34),(6,-12),(20,-8),(26,0)],n=5),K); k.line([(-3,-12),(-3,-34)],1.5,HI,.8); p['l']=AMB; armillary(k,0,-78,44,p,1)
+@prop(130,84,regs='o')
+def desk(k):
+    p=P(); box(k,-58,-46,58,-38,p); [box(k,x-14,-38,x+14,-2,p) or [k.line([(x-10,y),(x+10,y)],1.4,HI,.6) or k.fill(ell(x,y+5,1.7,1.7,8),AMB) for y in(-32,-20)] for x in(-42,42)]; books(k,-54,-22,-47,24,p,['7a5aa8','b08a5a','4a5a9a']); q=[(-14,-47),(-8,-55),(24,-54),(28,-47)]; k.fill(q,'d9cba8'); k.outline(q,1.8,K); lantern(k,44,-66,.75,1,0,p); k.line([(12,-52),(22,-70)],1.6,HI,.9)
+@prop(130,96,'wall','o')
+def starchart(k):
+    p=P(); q=[(-60,-42),(60,-44),(62,40),(-58,43)]; k.fill(q,'1b1640'); k.outline(q,4,K); k.outline(q,1.6,AMB,.9); [k.line(ell(0,0,r,r*.8,50),1.2,HI,.5,1,1) for r in(14,26,38)]
+    for _ in range(26): x,y=k.r.uniform(-54,54),k.r.uniform(-36,36); k.fill(ell(x,y,1.4,1.4,6),'fff0c8')
+    for _ in range(4): s=[(k.r.uniform(-50,20),k.r.uniform(-30,30))]; [s.append((s[-1][0]+k.r.uniform(4,18),s[-1][1]+k.r.uniform(-12,12))) for _ in range(3)]; k.line(s,1.2,AMB,.8,1,1,0); [k.fill(ell(*c,2,2,8),'fff0c8') for c in s]
+@prop(70,130,'wall','ol')
+def window(k): k.glow(0,0,80,GLOW,.16); gothic(k,0,60,56,118,P(),.8)
+# ---- 제단
+@prop(150,230,regs='a',big=1)
+def statue(k): p=P(); box(k,-56,-22,56,0,p); statue_(k,0,-20,.76,p,1)
+@prop(80,60,regs='av')
+def candles(k):
+    for x,h,w in((-28,26,8),(-15,42,9),(-2,20,8),(12,48,10),(26,30,8)): q=spline([(x-w*.6,0),(x-w*.5,-h),(x,-h-2),(x+w*.5,-h),(x+w*.62,-h*.5),(x+w*.7,0)],n=4); k.fill(q,'',1,sh=k.grad((0,-h),(0,0),[('efe2c4',1),('6a6150',1)])); k.outline(q,1.8,K); k.glow(x,-h-8,34,AMB,.42); k.fill(spline([(x,-h-1),(x-2.8,-h-6),(x,-h-15),(x+2.8,-h-6)],True),HOT)
+@prop(50,64,regs='a')
+def urn(k): p=P(); q=spline([(-9,-62),(-7,-54),(-20,-38),(-15,-14),(-7,-8),(-12,0),(12,0),(7,-8),(15,-14),(20,-38),(7,-54),(9,-62)],n=6); solid(k,q,p); k.line([(-10,-62),(10,-62)],3,HI,.9); emblem(k,0,-34,7.5,p); [curl(k,d*21,-48,6,0 if d>0 else np.pi,d,2,HI,.8) for d in(-1,1)]; k.line(spline([(-17,-38),(-13,-16)]),1.5,HI,.8)
+@prop(26,150,'ceil','af')
+def chain(k): p=P(); p['f']=mix(K,HAZE,.3); chain_(k,0,-4,128,p,1.3); k.outline(ell(0,140,8,9),4,K); k.outline(ell(0,140,8,9),1.6,HI,.9)
+@prop(110,130,regs='a')
+def brokenpillar(k): p=P(); column(k,-14,-96,0,44,p); k.fill([(-60,-96),(-34,-90),(-22,-112),(-6,-94),(8,-118),(30,-90),(40,-130),(-60,-130)],K,.0); [rock(k,[(x-s,0),(x-s*.8,-s*.8),(x,-s*1.1),(x+s*.9,-s*.6),(x+s,0)],p,3) for x,s in((34,18),(50,9))]
+@prop(200,220,pal_='altar',big=1)
+def cagedoor(k):
+    p=P(); a=np.concatenate([[(-92,0)],ell(0,-120,92,96,40,np.pi,2*np.pi),[(92,0)]]); solid(k,a,p); b=np.concatenate([[(-62,0)],ell(0,-116,62,68,40,np.pi,2*np.pi),[(62,0)]]); k.fill(b,'0a0406'); k.glow(0,-60,90,'ff5a4a',.25); k.outline(b,2.4,HI,.9); [k.line([(x,0),(x,-116-66*np.sqrt(1-(x/62)**2))],7,K,1,1,1) or k.line([(x-2,0),(x-2,-114-64*np.sqrt(1-(x/62)**2))],1.6,HI,.8) for x in(-45,-27,-9,9,27,45)]; [k.line([(-62,y),(62,y)],7,K,1,1,1) or k.line([(-62,y-2),(62,y-2)],1.6,HI,.8) for y in(-120,-50)]; emblem(k,0,-200,11,p)
+    for t in np.linspace(np.pi*1.05,np.pi*1.95,15): k.line([(66*np.cos(t),-116+72*np.sin(t)),(90*np.cos(t),-120+94*np.sin(t))],1.5,HI,.6)
+# ---- 붉은 달
+@prop(80,90,regs='m')
+def redcrystal(k):
+    for x,h,w,d in((-20,46,12,-10),(18,56,13,10),(0,86,16,2)): q=[(x-w,0),(x-w*.9+d*.5,-h*.7),(x+d,-h),(x+w*.8+d*.5,-h*.66),(x+w,0)]; k.fill(q,'5a0f1c'); k.fill([q[1],q[2],(x+d*.4,-h*.4)],'ff9a8a',.6); k.fill([q[2],q[3],(x+d*.4,-h*.4)],'c83a40',.8); k.outline(q,2.2,K); k.line([q[2],(x+d*.4,-h*.4),(x,0)],1.4,'ffc8ba',.8)
+    k.glow(0,-40,60,'ff5a50',.35)
+def _rp(): return dict(f='2a060c',f2='6a1420',l='ff7a6a',a=.95)
+@prop(110,90,regs='m')
+def redroot(k): [root_(k,x,4,90,a,15,_rp()) for x,a in((-24,-1.9),(4,-1.5),(26,-1.1))]
+@prop(110,140,'ceil','m')
+def redvine(k): [root_(k,x,-6,130,a,13,_rp()) for x,a in((-24,1.7),(16,1.4))]
+@prop(230,260,pal_='observatory',big=1)
+def moonengine(k):   # 달로 올라가는 장치
+    p=P(); q=spline([(-104,0),(-92,-18),(92,-18),(104,0)],n=3); solid(k,q,p); p2=dict(p,l=AMB); [k.line([(d*92,-14),(d*84,-190)],10,K,1,1,1) or k.line([(d*92-3,-14),(d*84-3,-190)],1.8,AMB,.9) for d in(-1,1)]; ring(k,0,-196,92,p2,.22,0,5); gear(k,-92,-60,34,p2,sp=5); gear(k,92,-96,26,p2,sp=4); [chain_(k,d*60,-186,-70,p2,1.1) for d in(-1,1)]; solid(k,spline([(-66,-34),(-58,-22),(58,-22),(66,-34),(60,-40),(-60,-40)],True,5),p); k.line([(-62,-40),(62,-40)],2.4,AMB,.95); emblem(k,0,-226,18,p2,AMB); k.glow(0,-226,60,AMB,.35)
+@prop(120,120,'wall','')
+def dial(k):   # 천구 퍼즐의 원판
+    p=dict(P(),l=AMB); use('observatory'); k.fill(ell(0,0,58,58),'1b1640'); k.outline(ell(0,0,58,58),5,K); k.outline(ell(0,0,57,57),2,AMB,.95); k.outline(ell(0,0,42,42),1.5,AMB,.7)
+    for i in range(12): t=i*np.pi/6; k.line([(44*np.cos(t),44*np.sin(t)),(54*np.cos(t),54*np.sin(t))],2,AMB,.9,1,1,0)
+    k.fill(ell(0,0,8,8),AMB); k.fill(ell(0,0,4,4),K)
+@prop(120,180,'ceil','')
+def bigbell(k): use('observatory'); k.line([(0,-4),(0,20)],8,K,1,1,1); bell_(k,0,24,1.9,dict(P(),l=AMB)); k.line([(0,130),(0,176)],3,'b89a6a',1,1,1)
+@prop(150,96,pal_='village',big=1)
+def bed(k): p=P(); box(k,-66,-30,66,-12,p); [k.line([(x,0),(x,-h)],8,K,1,1,1) or k.line([(x-2,0),(x-2,-h)],1.6,HI,.8) for x,h in((-68,74),(68,46))]; q=spline([(-60,-30),(-56,-44),(-10,-46),(30,-50),(64,-40),(64,-14),(-20,-16),(-60,-22)],True); k.fill(q,'5a3a52'); k.outline(q,2.4,K); hatch(k,q[:36],16,8,HI,.4,1); s=spline([(-62,-32),(-60,-50),(-36,-50),(-34,-34)],True); k.fill(s,'b8b4cc'); k.outline(s,2,K)
+@prop(84,64,pal_='rail')
+def toolbox(k): p=P(); box(k,-30,-26,30,0,p); k.line(spline([(-14,-26),(-12,-38),(12,-38),(14,-26)]),4,K,1,1,1); k.line([(-34,-26),(34,-26)],3,HI,.8); k.line([(20,-26),(32,-50)],4,HI,.9,1,1)
 def one(n):
-    if n.startswith('tex:'): tex(n[4:])
-    elif n=='noise': noisetex(0)
-    elif n.startswith('plat:'): plat(n[5:])
-    else:
-        f,w,h,*_=PR[n]; a=Art(w,h,sum(map(ord,n))); f(a); a.save(f'{G}/art/props/{n}.png')
-    return n
+    f,w,h,an,regs,big,pl=PR[n]; use(pl); W,H=w+2*PAD,h+2*PAD; k=Ink(W,H,sum(map(ord,n)),SC); k.c.translate(W/2,H-PAD if an=='floor' else PAD if an=='ceil' else H/2); f(k); put(k.img(),f'{G}/art/props/{n}.webp',90)
 if __name__=='__main__':
-    sel=sys.argv[1:]; jobs=['tex:'+r for r in PAL]+['noise']+['plat:'+r for r in PAL]+list(PR); jobs=[j for j in jobs if not sel or j in sel]
-    with Pool(4) as p: list(p.imap_unordered(one,jobs))
-    json.dump({n:dict(w=v[1],h=v[2],anchor=v[3],regs=v[4],big=v[5]) for n,v in PR.items()},open(f'{G}/data/props.json','w'))
+    from multiprocessing import Pool
+    os.makedirs(G+'/art/props',exist_ok=True); [os.remove(f'{G}/art/props/{f}') for f in os.listdir(G+'/art/props')]
+    json.dump({n:dict(w=v[1],h=v[2],anchor=v[3],regs=v[4],big=bool(v[5])) for n,v in PR.items()},open(f'{G}/data/props.json','w'))
+    with Pool(4) as p: p.map(one,[*PR],chunksize=2)
+    from PIL import Image; o=Image.new('RGB',(2400,1900)); x=y=rh=0; BG=dict(village='565c8a',lantern='4562a6',factory='8c5236',rail='587c84',water='2b7a74',observatory='5c4a98',altar='70695b',moon='982032')
+    for n,v in PR.items():
+        im=Image.open(f'{G}/art/props/{n}.webp').convert('RGBA'); im=im.resize((int(im.width*.72),int(im.height*.72)))
+        if x+im.width>2400: x=0; y+=rh; rh=0
+        b=Image.new('RGBA',im.size,'#'+BG[v[6]]); b.alpha_composite(im); o.paste(b.convert('RGB'),(x,y)); x+=im.width; rh=max(rh,im.height)
+    o.save(sys.argv[1])

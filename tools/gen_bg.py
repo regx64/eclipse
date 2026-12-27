@@ -1,194 +1,255 @@
-"""지역별 원경(far)·중경(mid) 그림. python gen_bg.py [지역...]"""
-import sys,os
-from multiprocessing import Pool
-from aqua import *
-from aqua import save as _sv
-OUT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'game/art/bg')
-W,H,MH=1700,1000,1200
-def R(a): return np.random.RandomState(a._s())
-def sky(a,c,c2,g=(.75,1.25),clouds=None):
-    a.wash(np.ones((a.H,a.W),np.float32),c,c2=c2,grad=g,var=.2,edge=0,bloom=.5,wob=0)
-    if clouds:
-        r=R(a)
-        for i in range(7):
-            y=r.randint(40,int(a.h*.55)); x=r.randint(-100,a.w); w=r.randint(260,620); h=r.randint(24,70)
-            p=[(x+w*t,y+h*(np.sin(t*9+i)*.35-(np.sin(np.pi*t))*.6)) for t in np.linspace(0,1,14)]+[(x+w*t,y+h*.35*np.sin(np.pi*t)) for t in np.linspace(1,0,8)]
-            a.wash(a.poly(curve(p,4,True)),clouds,alpha=.42,edge=.15,var=.2)
-def hills(a,y,amp,c,seed,ink=1.6,hatch=True,**k):
-    r=np.random.RandomState(seed); x=np.linspace(-20,a.w+20,26); yy=y+np.cumsum(r.randn(26))*amp*.35; yy+=(y-yy.mean())
-    return a.shape(a.poly(list(curve(np.c_[x,yy],6))+[(a.w+20,a.h+20),(-20,a.h+20)]),c,ink=ink,hatch=hatch,**k)
-def house(a,x,y,w,h,c,rc,ink=2,lit=.4,roof='gable',win=True):
-    r=R(a); a.shape(a.rect(x,y-h,w,h+4,2),c,ink=ink,gap=8)
-    rh=h*r.uniform(.28,.5)
-    if roof=='gable': a.shape(a.poly([(x-w*.1,y-h+4),(x+w*r.uniform(.35,.65),y-h-rh),(x+w*1.1,y-h+4)]),rc,ink=ink,ang=20)
-    elif roof=='spire': a.shape(a.poly([(x-w*.08,y-h+4),(x+w*.3,y-h-rh*.5),(x+w*.5,y-h-rh*2.2),(x+w*.7,y-h-rh*.5),(x+w*1.08,y-h+4)]),rc,ink=ink,ang=20)
-    else: a.shape(a.rect(x-w*.05,y-h-8,w*1.1,14,1),rc,ink=ink)
-    if win:
-        n=max(1,int(w//44)); m=max(1,int(h//62))
-        for i in range(n):
-            for j in range(m):
-                if r.rand()<.25: continue
-                wx=x+w*(i+.5)/n-9; wy=y-h+18+j*58
-                on=r.rand()<lit; a.shape(a.rect(wx,wy,18,27,1),'f2b84e' if on else '2c2835',ink=1.3,hatch=False)
-                if on: a.glow(wx+9,wy+13,42,'ffb44a',.28)
-                a.stroke([(wx+9,wy),(wx+9,wy+27)],1.3)
-def lantern(a,x,y,s=1.,c='ffb648',rope=0,glow=.5):
-    if rope: a.stroke([(x,y-rope),(x,y)],1.6*s,taper=False)
-    if glow: a.glow(x,y+16*s,95*s,c,glow)
-    a.shape(a.poly(curve([(x-9*s,y+2*s),(x+9*s,y+2*s),(x+14*s,y+16*s),(x+8*s,y+31*s),(x-8*s,y+31*s),(x-14*s,y+16*s)],5,True)),c,ink=1.7,hatch=False,edge=.25)
-    a.wash(a.rect(x-8*s,y-2*s,16*s,5*s),'3a2a28',edge=0); a.wash(a.rect(x-7*s,y+30*s,14*s,5*s),'3a2a28',edge=0)
-def pipe(a,pts,w,c,ink=2):
-    m=a.line(pts,w); a.shape(m,c,ink=ink,gap=6,ang=80,depth=.4)
-    for (x0,y0),(x1,y1) in zip(pts[:-1],pts[1:]):
-        L=np.hypot(x1-x0,y1-y0); k=int(L//130)
-        for i in range(1,k+1):
-            t=i/(k+1); x,y=x0+(x1-x0)*t,y0+(y1-y0)*t
-            if abs(x1-x0)>abs(y1-y0): a.shape(a.rect(x-6,y-w*.65,12,w*1.3,1),mixc(c,'000000',.2),ink=1.5,hatch=False)
-            else: a.shape(a.rect(x-w*.65,y-6,w*1.3,12,1),mixc(c,'000000',.2),ink=1.5,hatch=False)
-def gear(a,x,y,r,c,teeth=12,ink=2.2,rot=0):
-    t=np.linspace(0,2*np.pi,teeth*4,endpoint=False)+rot; rr=np.where((np.arange(teeth*4)%4)<2,r,r*.84)
-    m=a.poly(np.c_[x+rr*np.cos(t),y+rr*np.sin(t)])
-    for i in range(5):
-        th=rot+i*2*np.pi/5; m=m*(1-a.ell(x+r*.5*np.cos(th),y+r*.5*np.sin(th),r*.17,r*.17))
-    a.shape(m*(1-a.ell(x,y,r*.12,r*.12)),c,ink=ink,gap=9)
-def arch(a,x,y,w,h,c,thick=26,ink=2,hole=True):
-    t=np.linspace(np.pi,0,24); o=[(x,y)]+[(x+w/2+w/2*np.cos(q),y-h+w/2-w/2*np.sin(q)) for q in t]+[(x+w,y)]
-    k=w/2-thick; i=[(x+thick,y)]+[(x+w/2+k*np.cos(q),y-h+w/2-k*np.sin(q)) for q in t]+[(x+w-thick,y)]
-    a.shape(a.poly(o)*(1-a.poly(i)),c,ink=ink,gap=7)
-def smoke(a,x,y,s,c,al=.4):
-    r=R(a)
-    for i in range(6): a.wash(a.ell(x+i*22*s+r.randint(-8,8),y-i*34*s,(18+i*11)*s,(14+i*8)*s,r.randint(-20,20)),c,alpha=al*(1-i*.12),edge=.12,wob=6)
-def moon(a,x,y,r,c='c23a2e'):
-    a.glow(x,y,r*2.6,c,.45); m=a.wash(a.ell(x,y,r,r),c,c2='7d1f22',var=.25,bloom=.6)
-    rr=R(a)
-    for i in range(6): 
-        th,q=rr.rand()*6.28,rr.rand()*.65*r; a.wash(a.ell(x+q*np.cos(th),y+q*np.sin(th),r*rr.uniform(.06,.17),r*rr.uniform(.05,.14)),'6e1b1f',alpha=.5)
-    a.hatch(m,gap=9,al=.55); a.ink(m,2.4)
-def rock(a,x,y,w,h,c,**k):
-    r=R(a); t=np.linspace(0,2*np.pi,11,endpoint=False); q=r.uniform(.78,1.1,11)
-    return a.shape(a.poly(np.c_[x+w/2*q*np.cos(t),y+h/2*q*np.sin(t)]),c,**k)
-def fade(a,y0,c):
-    """아래쪽을 어둡게 가라앉혀 방 지형과 잇는다"""
-    al=np.clip((np.arange(a.H)/SS-y0)/(a.h-y0),0,1)[:,None]*np.ones((1,a.W)); a.over(col(c).astype(np.float32)[None,None],al*.85)
-# ---------------------------------------------------------------- 지역
-def village(a,L):
-    if L=='far':
-        sky(a,'8d86a8','e0a873',(.8,1.25),'e8c9a0'); moon(a,1210,210,62)
-        hills(a,560,60,'8b7f8f',1,1.4,gap=12); hills(a,680,50,'77705f',2,1.6,gap=11)
-        r=R(a)
-        for i in range(16): house(a,60+i*102+r.randint(-20,20),760+r.randint(-60,30),r.randint(50,80),r.randint(50,110),mixc('a88d6a','7a6a68',r.rand()),'7b4638',1.6,.35)
-        hills(a,820,30,'5d5846',3,1.8); fade(a,760,'332d28')
-    else:
-        r=R(a)
-        for i,x in enumerate([40,300,620,900,1260,1500]):
-            house(a,x,1000+r.randint(-30,40),r.randint(150,210),r.randint(230,430),['8f744c','9b8157','7f6a4d'][i%3],['7c3f31','6b3a35','84503a'][i%3],2.4,.3,['gable','spire'][i%2])
-        for x in (250,560,1180): 
-            a.stroke(curve([(x-120,640),(x,680),(x+130,630)],10),2,taper=False)
-            for k in range(5): a.shape(a.rect(x-85+k*40,664+[0,8,10,4,-8][k],26,34+r.randint(0,16),3),['c9b892','a86a52','7d8a8a','cdb27a','8d7a94'][k],ink=1.5,gap=6)
-        hills(a,1030,20,'4d4735',5,2.2)
-def lanterns(a,L):
-    if L=='far':
-        sky(a,'3a2a3c','8f5230',(.7,1.3)); r=R(a)
-        for k,(y,c) in enumerate([(700,'6a4540'),(860,'55342f')]):
-            x=-20
-            while x<a.w:
-                w=r.randint(70,130); house(a,x,y+140,w,r.randint(280,620)-k*60,mixc(c,'8a5a3c',r.rand()*.5),'3b2430',1.6,.55,['flat','gable'][r.randint(2)]); x+=w+r.randint(-6,14)
-        for i in range(30): lantern(a,r.randint(0,a.w),r.randint(80,760),r.uniform(.35,.6),['ffb648','ff8e3c','ffd27a'][r.randint(3)],0,.35)
-        fade(a,820,'2a1a1c')
-    else:
-        r=R(a)
-        for i,x in enumerate([-30,230,560,860,1230,1480]): house(a,x,1240,r.randint(180,250),r.randint(640,1050),['5b3a2e','6d4531','4d3030'][i%3],'3a2028',2.4,.5,'flat')
-        for y in (300,520,740):
-            for x0 in (150,760,1200):
-                p=curve([(x0,y),(x0+170,y+56),(x0+350,y+r.randint(-20,30))],12); a.stroke(p,2,taper=False)
-                for k in (5,12,19): lantern(a,p[k][0],p[k][1]+4,.95,['ffb648','ff9340','ffcf70'][r.randint(3)],0,.45)
-def factory(a,L):
-    if L=='far':
-        sky(a,'5b3630','a5583a',(.65,1.2),'c98a62'); r=R(a)
-        for i in range(9):
-            x=i*200+r.randint(-30,30); w=r.randint(36,60); h=r.randint(380,720); a.shape(a.poly([(x,980),(x+w*.16,980-h),(x+w*.84,980-h),(x+w,980)]),mixc('6b4038','8a5240',r.rand()),ink=1.7,gap=9); a.shape(a.rect(x+w*.06,980-h-8,w*.88,16),'4c2c2a',ink=1.6,hatch=False); smoke(a,x+w/2,960-h,.8,'c49a80',.3)
-        for i in range(6): gear(a,150+i*300,820+r.randint(-60,60),r.randint(70,130),mixc('6e443a','8b5a40',r.rand()),14,1.8,r.rand())
-        fade(a,780,'24130f')
-    else:
-        r=R(a)
-        for x in (90,430,900,1330,1600): pipe(a,[(x,-20),(x,r.randint(500,1000)),(x+r.choice([-1,1])*r.randint(90,170),1010),(x+40,1240)],r.randint(28,52),['7d4a38','8f5a3e','5f3a34'][r.randint(3)],2.4)
-        for y in (330,800): pipe(a,[(-20,y),(560,y),(640,y+70),(1100,y+70),(1180,y-20),(1720,y-20)],36,'6d4136',2.3)
-        for x,y,q in ((260,560,120),(720,980,170),(1120,430,105),(1500,760,150)): gear(a,x,y,q,'8a5236',16,2.6,r.rand())
-        for x,y in ((560,330),(1240,310),(300,800)): 
-            a.shape(a.ell(x,y,34,34),'cdb48a',ink=2.2,hatch=False); a.stroke([(x,y),(x+18,y-15)],3,'8c2f22')
-def rail(a,L):
-    if L=='far':
-        sky(a,'5c7486','a9b4ae',(.75,1.2),'c9d0c8'); hills(a,540,70,'60788a',11,1.4,gap=12); hills(a,690,60,'465c6b',12,1.7,gap=10)
-        for x in range(-40,a.w,190): arch(a,x,960,196,300,'56616a',26,1.9)
-        a.shape(a.rect(-20,640,a.w+40,28,1),'4a545d',ink=2); 
-        for x in range(0,a.w,46): a.stroke([(x,632),(x,642)],4,taper=False)
-        hills(a,905,30,'33424d',14,2); fade(a,800,'17222b')
-    else:
-        r=R(a)
-        for x in (60,470,880,1290): arch(a,x,1240,360,r.randint(760,980),'4b5b66',54,2.6)
-        for x in (250,1080): 
-            a.shape(a.rect(x,420,14,820,1),'5d4a3c',ink=2.2); a.shape(a.rect(x-60,440,134,12,1),'5d4a3c',ink=2)
-            a.stroke(curve([(x-400,430),(x-200,490),(x,440)],12),2,taper=False); a.stroke(curve([(x+14,440),(x+240,495),(x+520,425)],12),2,taper=False)
-        for x in (660,1480): a.shape(a.rect(x,760,10,480),'3f4a52',ink=2); a.shape(a.ell(x+5,740,30,30),'8d3b30',ink=2.4); a.shape(a.ell(x+5,740,14,14),'e2b05a',ink=1.6,hatch=False)
-def water(a,L):
-    if L=='far':
-        sky(a,'2f5f62','6fa79a',(.95,.7)); r=R(a)
-        for i in range(10): 
-            x=i*180+r.randint(-60,60); h=r.randint(180,460); w=r.randint(70,160); a.shape(a.poly(curve([(x-w,-20),(x-w*.35,h*.5),(x,h),(x+w*.4,h*.45),(x+w,-20)],6)),mixc('2b5558','3d6e6a',r.rand()),ink=1.6,gap=11)
-        for i in range(5): house(a,120+i*330,930,r.randint(90,130),r.randint(140,260),'3e6664','2a4a50',1.6,.12)
-        for i in range(5): 
-            x=r.randint(0,a.w); a.over(col('bfe8d0').astype(np.float32)[None,None],a.poly([(x,-10),(x+70,-10),(x-120,1000),(x-300,1000)])*.10)
-        fade(a,700,'0f3038')
-    else:
-        r=R(a)
-        for i in range(7): x=i*270+r.randint(-40,40); h=r.randint(300,760); w=r.randint(60,120); a.shape(a.poly(curve([(x-w,1230),(x-w*.45,1230-h*.5),(x-10,1230-h),(x+w*.35,1230-h*.45),(x+w,1230)],6)),'24494b',ink=2.4,gap=10)
-        for x in (380,1130): 
-            for k in range(4): a.shape(a.rect(x+k*88,820,15,420,2),'5b4a3a',ink=2.2)
-            a.shape(a.rect(x-24,806,330,20,2),'6b573f',ink=2.4)
-        a.shape(a.poly(curve([(700,900),(760,960),(900,968),(990,890),(960,905),(740,912)],6)),'6a4f3a',ink=2.4)
-def observatory(a,L):
-    if L=='far':
-        sky(a,'2a2750','6e5c92',(.7,1.25)); r=R(a)
-        for i in range(170): 
-            x,y=r.randint(0,a.w),r.randint(0,740); s=r.uniform(.8,2.3); a.wash(a.ell(x,y,s,s),'f1e6c4',edge=0,wob=0)
-        for cx,cy in ((420,300),(1180,240)):
-            for q in (90,150,210): a.ink(a.ell(cx,cy,q,q*.94),1.3,c=col('a79ad0'))
-        moon(a,860,210,70); hills(a,700,80,'463f6d',21,1.6,gap=11); hills(a,840,50,'332f52',22,1.8); fade(a,820,'1c1930')
-    else:
-        r=R(a)
-        for x in (40,520,1010,1450):
-            w=r.randint(170,230); h=r.randint(620,900); a.shape(a.rect(x,1240-h,w,h,2),'46407a' if x%3 else '3b3566',ink=2.5,gap=9)
-            a.shape(a.ell(x+w/2,1240-h,w*.56,w*.52,0,180,360),'6a5f9c',ink=2.5); a.shape(a.poly([(x+w*.46,1240-h),(x+w*.62,1240-h-w*.62),(x+w*.74,1240-h-w*.56),(x+w*.62,1240-h)]),'c7a766',ink=2)
-            for k in range(3): a.shape(a.rect(x+w*.3,1240-h+60+k*150,w*.4,70,2),'e9c46f' if r.rand()<.5 else '221f3c',ink=1.8,hatch=False)
-        for x,y,q in ((400,620,96),(1330,520,120)): 
-            for k in (1,.68,.36): a.ink(a.ell(x,y,q*k,q*k*.9),2.4,c=col('b8975a'))
-            a.shape(a.ell(x,y,13,13),'e4b65c',ink=1.8,hatch=False)
-def altar(a,L):
-    if L=='far':
-        sky(a,'2b2b33','5c5a64',(.6,1.1)); r=R(a)
-        for i in range(8): x=i*225+r.randint(-30,30); w=r.randint(54,90); a.shape(a.rect(x,-10,w,1030,3),mixc('4a4a52','5e5c60',r.rand()),ink=1.8,gap=10); a.shape(a.rect(x-12,150+r.randint(-40,40),w+24,26,2),'6d6a6c',ink=1.7,hatch=False)
-        a.glow(860,560,380,'a33a30',.35); a.shape(a.ell(860,560,120,120),'5a2a2b',ink=2,hatch=True); a.shape(a.ell(860,560,78,78),'26181d',ink=2,hatch=False)
-        fade(a,650,'121217')
-    else:
-        r=R(a)
-        for x in (120,640,1150,1540):
-            h=r.randint(500,1000); w=r.randint(90,130); a.shape(a.rect(x,1240-h,w,h,3),'56555c',ink=2.6,gap=9); a.shape(a.rect(x-18,1240-h-30,w+36,36,3),'6b696d',ink=2.4)
-            a.ink(a.ell(x+w/2,1240-h+110,w*.3,w*.3),2.2)
-        for i in range(12): 
-            x,y=r.randint(0,a.w),r.randint(720,1180); a.shape(a.rect(x,y,9,26,1),'d8cbb0',ink=1.5,hatch=False); a.glow(x+4,y-6,46,'e8843c',.5); a.wash(a.ell(x+4,y-8,4,8),'ffc56b',edge=0)
-def moonreg(a,L):
-    if L=='far':
-        sky(a,'2a0c14','8a2a26',(.6,1.2)); r=R(a)
-        for i in range(120): a.wash(a.ell(r.randint(0,a.w),r.randint(0,600),1.5,1.5),'f0c8a8',edge=0,wob=0)
-        a.glow(1200,300,300,'ffd9a0',.35); a.shape(a.ell(1200,300,92,92),'140a10',ink=2,hatch=False); a.ink(a.ell(1200,300,97,97),4,c=col('ffd9a0'))
-        hills(a,740,80,'6b1f20',31,2,gap=10); hills(a,860,50,'471318',32,2.2); fade(a,820,'20070c')
-    else:
-        r=R(a)
-        for i in range(9): x=i*200+r.randint(-50,50); h=r.randint(260,820); w=r.randint(50,120); a.shape(a.poly([(x-w,1230),(x-w*.5,1230-h*.6),(x+r.randint(-30,30),1230-h),(x+w*.4,1230-h*.5),(x+w,1230)]),mixc('5c1a1c','7d2a26',r.rand()),ink=2.5,gap=9)
-FN=dict(village=village,lantern=lanterns,factory=factory,rail=rail,water=water,observatory=observatory,altar=altar,moon=moonreg)
-def one(t):
-    n,L=t; a=Art(W,H if L=='far' else MH,sum(map(ord,n))+(5 if L=='mid' else 0)); FN[n](a,L); a.save(f'{OUT}/{n}_{L}.webp',84); return n+L
+"""지역마다 배경 5장: sky(화면 고정) + far, mid, arc, near(가로세로로 이어지는 층). 결과: game/art/bg/<지역>_<층>.webp"""
+import sys
+from art import *
+W,H=2048,1152
+def P(z,a=None): p=dict(pal(z)); p['a']=a or p['a']; return p
+def fogs(k,rows,a,c=None,d=300):
+    for y in rows: fog(k,y-d,y,a,c or mix(AIR,HAZE,.62)); k.c.drawRect(skia.Rect.MakeLTRB(0,y,k.w,y+110),k.paint('',1,0,None,k.grad((0,y),(0,y+110),[(c or mix(AIR,HAZE,.62),a),(c or mix(AIR,HAZE,.62),0)])))
+def sky(k,extra=None):
+    k.c.drawRect(skia.Rect.MakeWH(k.w,k.h),k.paint('',1,0,None,k.grad((0,0),(0,k.h),[(mix(AIR,K,.72),1),(AIR,1),(mix(AIR,HAZE,.42),1),(mix(AIR,K,.25),1)],[0,.32,.72,1])))
+    k.glow(k.w*.5,k.h*.5,k.h*.76,HAZE,.62,sq=.92); extra and extra(k); k.glow(k.w*.5,k.h*.47,k.h*.36,mix(HAZE,GLOW,.5),.42,sq=1.2); k.glow(k.w*.5,k.h*.46,k.h*.16,GLOW,.34,sq=1.3)
+    for _ in range(80): k.glow(k.r.uniform(0,k.w),k.r.uniform(40,k.h),k.r.uniform(30,150),[mix(HAZE,GLOW,.3),K][k.r.randint(2)],k.r.uniform(.03,.13),SO,k.r.uniform(.3,.9))
+def stars(k,n=140,c='ffffff'):
+    for _ in range(n): x,y,s=k.r.uniform(0,k.w),k.r.uniform(0,k.h*.8),k.r.uniform(.4,1.5); k.fill(ell(x,y,s,s,8),c,k.r.uniform(.2,.8)); s>1.2 and k.glow(x,y,8,c,.3)
+def moon(k,x,y,r,a=.8):
+    k.glow(x,y,r*3.2,'c02a30',.30*a); k.fill(ell(x,y,r,r),'8e2430',a); k.clip(ell(x,y,r,r)); mottle(k,ell(x,y,r,r),['d8564a','4a0c18'],.30,30,(r*.1,r*.5)); k.rest(); k.outline(ell(x,y,r,r),1.6,'ffa890',.5*a)
+def lay(reg):
+    use(reg); s={}
+    if reg=='village':
+        def far(k):
+            for i,b in enumerate((430,1000)):
+                y=hill(k,W,b,34,P(.02),3+i,460)
+                for j in range(13): x=(j+.5)*W/13+k.r.uniform(-40,40); house(k,x,y(x)+10,k.r.uniform(44,70),k.r.uniform(46,84),P(.10),.35,0) if j%4!=3 else tree(k,x,y(x)+6,k.r.uniform(80,130),P(.1))
+            fogs(k,(560,1130),.8)
+        def mid(k):
+            for i,b in enumerate((520,1096)):
+                y=hill(k,W,b,46,P(.22),13+i,420)
+                for j in range(8):
+                    x=(j+.5)*W/8+k.r.uniform(-50,50)
+                    if j%3==1: tree(k,x,y(x)+8,k.r.uniform(230,320),P(.34),w=22)
+                    else: house(k,x,y(x)+14,k.r.uniform(118,160),k.r.uniform(110,170),P(.34),.45,k.r.uniform(-.04,.04)); [k.line([(x+q,y(x+q)+10),(x+q,y(x+q)-22)],4,P(.34)['f']) for q in range(100,180,16)]
+            fogs(k,(690,1270),.55)
+        def arc(k):
+            p=P(.55)
+            for i,b in enumerate((560,1136)):
+                y=hill(k,W,b,26,p,23+i,380); x=420+i*980   # 종탑
+                k.fill([(x-52,b+30),(x-44,b-250),(x+44,b-250),(x+52,b+30)],p['f']); bricks(k,x,b-120,90,250,p,60); [k.line([(x+d*52,b+30),(x+d*44,b-250)],2,p['l'],p['a']) for d in(-1,1)]
+                for d in(-1,1): k.line([(x+d*38,b-250),(x+d*38,b-340)],11,p['f'],1,1,1); k.line([(x+d*38-2,b-250),(x+d*38-2,b-340)],1.6,p['l'],p['a'])
+                bell_(k,x,b-330,1.05,p); rf=spline([(x-84,b-334),(x-40,b-364),(x-12,b-420),(x,b-470),(x+12,b-420),(x+40,b-364),(x+84,b-334)]); k.fill(rf,p['f']); k.line(rf,2.4,p['l'],p['a']); hatch(k,rf,14,8,p['l'],p['a']*.5,1); gothic(k,x,b-90,34,96,p,.6)
+                for j,tx in enumerate((90,760,1240,1700,1960)): tx=(tx+i*330)%W; abs(tx-x)>150 and tree(k,tx,y(tx)+10,k.r.uniform(330,470),p,w=34)
+                for tx in range(0,W,26):
+                    if (tx//320)%2==i%2 and abs(tx-x)>90: yy=y(tx); k.line([(tx,yy+14),(tx+k.r.uniform(-3,3),yy-38)],5.5,p['f'],1,1,.7); k.line([(tx-1.4,yy+4),(tx-1.4,yy-34)],1.3,p['l'],p['a']*.6); k.line([(tx,yy-26),(tx+26,y(tx+26)-26)],3.4,p['f'],1,1,1)
+                for tx in np.arange(0,W,9): yy=y(tx); k.line(spline([(tx,yy+3),(tx+k.r.uniform(-3,5),yy-8),(tx+k.r.uniform(-4,12),yy-k.r.uniform(8,24))],n=4),2,p['f'],1,1,0,0)
+        def near(k):
+            p=P(.70)
+            for x,b,h in((200,1010,760),(1240,900,560),(1800,1100,640)): tree(k,x,b,h,p,w=54); k.line(spline([(x,b-6),(x+10,b+130),(x-8,b+400)]),58,p['f'],1,1,1.3); k.line(spline([(x-16,b-6),(x-7,b+130),(x-28,b+400)]),1.6,p['l'],p['a']*.7)
+            for x0,y0,x1,y1 in((330,330,860,300),(1390,820,1960,860)):
+                t=np.linspace(0,1,30); ys=y0+(y1-y0)*t+50*4*t*(1-t); xs=x0+(x1-x0)*t; k.line(np.stack([xs,ys],1),2.4,K)
+                for u in np.arange(.08,.95,.105): x,y=np.interp(u,t,xs),np.interp(u,t,ys); w,h=k.r.uniform(26,44),k.r.uniform(44,84); c=spline([(x-w/2,y),(x-w*.52,y+h*.5),(x-w*.4,y+h),(x,y+h-6),(x+w*.45,y+h),(x+w*.52,y+h*.5),(x+w/2,y)],n=5); k.fill(c,mix(p['f'],HAZE,.12)); k.outline(c,1.7,p['l'],.5); hatch(k,[(x-w*.4,y+3),(x+w*.4,y+3)],h*.6,6,p['l'],.4,1)
+        def ex(k): k.glow(k.w*.5,k.h*.62,k.h*.7,'a4688a',.34); moon(k,k.w*.70,k.h*.24,58,.9); stars(k,60,'e8dcff')
+    if reg=='lantern':
+        def far(k):
+            for b in(330,700,1080):
+                for i in range(17): house(k,(i+.5)*W/17+k.r.uniform(-24,24),b+90,k.r.uniform(64,104),k.r.uniform(190,330),P(.04),.14,k.r.uniform(-.03,.03))
+                fogs(k,(b+70,),.5)
+        def mid(k):
+            for j,b in enumerate((590,1160)):
+                for x in np.arange(80,W,170): (int(x/170)+j)%4!=2 and house(k,x+k.r.uniform(-20,20),b,k.r.uniform(122,170),k.r.uniform(300,430),P(.32),.32,k.r.uniform(-.045,.045),k.r.choice([-1,1]))
+                fogs(k,(b,),.5)
+        def arc(k):
+            for y in(150,726):
+                arcade(k,0,W,y,256,P(.55))
+                for x,d in((330,1),(980,-1),(1560,1)): lamppost(k,x,y-1,150,.86,P(.62),d,.75)
+        def near(k):
+            p=P(.74)
+            for x0,y0,x1,y1 in((-40,120,520,60),(520,60,1120,170),(1300,640,2090,720)): rope(k,x0,y0,x1,y1,60,p,5,.8)
+            for x in(260,1700): column(k,x,-30,H+30,70,p); [lantern(k,x+d*62,y,1.25,.9,60,p) for d,y in((1,420),(-1,980))]
+        ex=None
+    if reg=='factory':
+        def far(k):
+            p=P(.04)
+            for b in(520,1100):
+                for i in range(15):
+                    x=(i+.5)*W/15+k.r.uniform(-30,30); w=k.r.uniform(26,48); h=k.r.uniform(220,440); k.fill([(x-w*.62,b+70),(x-w*.4,b-h),(x-w*.55,b-h-8),(x-w*.55,b-h-20),(x+w*.55,b-h-20),(x+w*.55,b-h-8),(x+w*.4,b-h),(x+w*.62,b+70)],p['f']); [k.line([(x-w*.5,b-h*v),(x+w*.5,b-h*v)],1.6,p['l'],p['a']*.7) for v in(.3,.6,.85)]; k.line([(x-w*.4,b-h),(x-w*.62,b+70)],1.6,p['l'],p['a'])
+                    for j in range(5): k.glow(x+j*22+k.r.uniform(-8,8),b-h-34-j*26,30+j*16,mix(HAZE,GLOW,.25),.13,SO,.7)
+                    i%4==1 and gear(k,x+70,b-60,k.r.uniform(60,100),p,sp=5)
+                fogs(k,(b+60,),.7)
+        def mid(k):
+            p=P(.3)
+            for x,y,r in((260,300,190),(520,560,110),(1330,820,230),(1640,520,120),(1820,250,150),(860,1010,140)): gear(k,x,y,r,p)
+            for y in(150,640,1010): pipe(k,[(0,y),(W,y)],30,p,150)
+            for x in(690,1120,1960): pipe(k,[(x,0),(x,H)],38,p,120)
+            for x,y in((690,400),(1120,880),(1960,700),(690,820)): gauge_(k,x,y,34,P(.36),k.r.rand(),k.r.rand()<.6)
+            fogs(k,(576,1152),.35)
+        def arc(k):
+            p=P(.56)
+            for y in(210,786): truss(k,0,W,y,56,p,32); [k.line(spline([(x,y),(x-3,y-14),(x,y-30)]),3,p['f']) for x in range(0,W,40)]; k.line([(0,y-32),(W,y-32)],5,p['f'],1,1,1); k.line([(0,y-34),(W,y-34)],1.7,p['l'],p['a'],1,1)
+            for x in(180,900,1500): truss_v(k,x,0,H,64,p)
+            for x,y,r in((540,470,120),(1230,1060,150),(1790,480,170)): gear(k,x,y,r,P(.62)); pipe(k,[(x,y-r-140),(x,y)],14,p,60)
+            for x,y in((360,268),(1180,844),(1660,268)): chain_(k,x,y,y+k.r.uniform(120,260),p,1.3); lantern(k,x,y+k.r.uniform(270,280),1.1,.8,0,p)
+        def near(k):
+            p=P(.74)
+            pipe(k,[(330,0),(330,420),(430,470),(430,H)],64,p,130); pipe(k,[(430,0),(430,60)],64,p,130); pipe(k,[(330,H-8),(330,H)],64,p,130)
+            pipe(k,[(1500,0),(1500,H)],46,p,140); pipe(k,[(1560,0),(1560,H)],22,p,90)
+            for x,y in((430,690),(1500,300),(1500,860)): gauge_(k,x,y,46,p,.8,True)
+            gear(k,1040,1130,150,p); gear(k,1210,1010,64,p,sp=4)
+        ex=lambda k:[k.glow(k.w*x,k.h*1.02,k.h*.4,'ff6a20',.24) for x in(.2,.5,.8)]
+    if reg=='rail':
+        def far(k):
+            for i,b in enumerate((360,930)):
+                p=P(.02); hill(k,W,b,60,p,31+i,330); hill(k,W,b+90,40,P(.08),41+i,330); y=b+30
+                for x in np.arange(0,W,64): k.line([(x,y),(x,y+240)],9,P(.1)['f'],1,1,1); k.line(ell(x+32,y+30,26,26,16,np.pi,2*np.pi),1.8,p['l'],p['a'],.5,.5)
+                k.line([(0,y),(W,y)],11,P(.1)['f'],1,1,1); k.line([(0,y-6),(W,y-6)],1.8,p['l'],p['a'],1,1); fogs(k,(b+250,),.85)
+        def mid(k):
+            p=P(.3)
+            for y in(280,860):
+                for x in np.arange(0,W,128):
+                    for d in(-1,1): k.line([(x+d*10,y),(x+d*46,y+552)],12,p['f'],1,1,1); k.line([(x+d*10-2,y),(x+d*46-2,y+552)],1.5,p['l'],p['a']*.7)
+                    for v in(90,200,320,440): w=14+36*v/460; k.line([(x-w,y+v),(x+w,y+v)],8,p['f'],1,1,1); k.line([(x-w,y+v-3),(x+w,y+v-3)],1.5,p['l'],p['a']*.7); v<440 and k.line([(x-w,y+v),(x+w+10,y+v+110)],5,p['f'],1,1,1)
+                truss(k,0,W,y-34,34,p,48)
+                for x in np.arange(6,W,22): k.line([(x,y-44),(x+13,y-44)],7,p['f'],1,1,1,0)
+                k.line([(0,y-52),(W,y-52)],4,p['f'],1,1,1); k.line([(0,y-54),(W,y-54)],1.6,p['l'],p['a'],1,1)
+            fogs(k,(700,1280),.6)
+        def arc(k):
+            p=P(.55)
+            for y0 in(0,576):
+                Q=skia.Path(); Q.addRect(skia.Rect.MakeLTRB(0,y0,W,y0+578))
+                for x in(0,512,1024,1536): Q=skia.Op(Q,k.P(np.concatenate([[(x+34,y0+600)],ell(x+256,y0+400,222,330,40,np.pi,2*np.pi),[(x+478,y0+600)]])),skia.PathOp.kDifference_PathOp)
+                k.c.drawPath(Q,k.paint(p['f'])); [k.line([(0,y0+v),(W,y0+v)],2,p['l'],p['a']*a_,1,1) for v,a_ in((4,1),(16,.5),(40,.6))]
+                for x in(0,512,1024,1536):   # 굴 갈비뼈
+                    for q,wd in((0,46),(70,16)):
+                        a=ell(x+256,y0+400,222+q*.4,330+q*.4,50,np.pi,2*np.pi); k.line(a,2.4 if not q else 1.5,p['l'],p['a'] if not q else p['a']*.6,.7,.7)
+                        if not q: [k.line([(x+256+225*np.cos(t),y0+400+333*np.sin(t)),(x+256+248*np.cos(t),y0+400+356*np.sin(t))],1.6,p['l'],p['a']*.7,1,1) for t in np.linspace(np.pi*1.02,np.pi*1.98,23)]; None
+                    bricks(k,x,y0+400,52,170,p,34); bricks(k,x,y0+60,170,90,p,26); rosette(k,x,y0+96,20,p['l'],p['a']*.8)
+            for x,y in((256,28),(1280,604)): emblem(k,x,y,15,p)
+        def near(k):
+            p=P(.72)
+            for x,b in((260,H),(1420,H)):
+                k.line([(x,-4),(x+4,b+4)],18,p['f'],1,1,1); k.line([(x-5,0),(x-1,b)],1.8,p['l'],p['a'],1,1); hatch(k,[(x+6,0),(x+8,b)],9,16,p['l'],.4,1)
+                for yy in(140,200,716,776): k.line([(x-74,yy),(x+74,yy)],11,p['f'],1,1,1); k.line([(x-74,yy-4),(x+74,yy-4)],1.6,p['l'],p['a']); [(k.fill(spline([(x+d-5,yy-4),(x+d-7,yy-18),(x+d,yy-24),(x+d+7,yy-18),(x+d+5,yy-4)],True),p['f']),k.line(ell(x+d,yy-14,5,8,10,np.pi,1.6*np.pi),1.4,p['l'],p['a'])) for d in(-62,-30,30,62)]
+            for i,(yy,s) in enumerate(((116,40),(176,60),(692,50),(752,34))):
+                for a,b in((260,1420),(1420,260+W)): t=np.linspace(0,1,40); k.line(np.stack([a+62+(b-a-124)*t,yy+s*4*t*(1-t)],1),2.4,p['f'],1,1,1)
+            for x,y in((820,560),(1800,1100)): k.line([(x,y),(x,H if y>600 else y+592)],14,p['f'],1,1,1); k.line([(x-4,y),(x-4,y+500)],1.6,p['l'],p['a']); [ (k.fill(ell(x+18,y+20+j*44,17,17),p['f']),k.outline(ell(x+18,y+20+j*44,17,17),2,p['l'],p['a']),k.fill(ell(x+18,y+20+j*44,10,10),(AMB if j==i%2 else mix(p['f'],K,.5)))) for j in(0,1)]; k.glow(x+18,y+20,80,AMB,.3)
+        ex=None
+    if reg=='water':
+        def far(k):
+            p=P(.03)
+            for i in range(13): x=(i+.5)*W/13+k.r.uniform(-30,30); w=k.r.uniform(60,130); q=spline([(x-w*.8,-10),(x-w*.35,240),(x-w*.28,560),(x-w*.4,900),(x-w*.8,H+10),(x+w*.8,H+10),(x+w*.36,900),(x+w*.26,560),(x+w*.38,240),(x+w*.8,-10)],n=8); k.fill(q,p['f'],.75); k.line(q[:33],2,p['l'],p['a']); hatch(k,q[:33],w*.5,26,p['l'],p['a']*.5,-1)
+            for _ in range(16): x=k.r.uniform(0,W); w=k.r.uniform(14,60); k.fill([(x,0),(x+w,0),(x+w-160,H),(x-w-200,H)],GLOW,k.r.uniform(.02,.06),blur=10,mode=KP)
+        def mid(k):
+            p=P(.3)
+            for y0 in(0,576):
+                t=np.linspace(0,1,80); u=y0+22+14*np.sin(t*2*np.pi*3)+9*np.sin(t*2*np.pi*7+1); v=y0-26+12*np.sin(t*2*np.pi*4+2)+8*np.sin(t*2*np.pi*9); q=np.stack([t*W,u],1); q2=np.stack([t*W,v],1); k.fill(np.concatenate([q,q2[::-1]]),p['f']); k.line(q,2,p['l'],p['a'],1,1); k.line(q2,2,p['l'],p['a']*.8,1,1)
+                for i in range(18): x=(i+.5)*W/18+k.r.uniform(-30,30); stalac(k,x,y0+18,k.r.uniform(50,110),k.r.uniform(80,260),p)
+                for i in range(12): x=(i+.5)*W/12+k.r.uniform(-40,40); stalac(k,x,y0+556,k.r.uniform(60,130),k.r.uniform(60,190),p,-1)
+            for x,b,l in((330,560,-.12),(1300,1140,.10),(1760,570,.05)): house(k,x,b,150,150,P(.34),0,l)
+            fogs(k,(576,1152),.5)
+        def arc(k):
+            p=P(.56)
+            for x,y,w,h in((150,60,420,190),(820,660,520,200),(1500,120,460,230),(1850,740,380,210),(420,940,340,150)):
+                rock(k,[(x-w*.5,y),(x-w*.3,y-h*.42),(x+w*.1,y-h*.5),(x+w*.45,y-h*.2),(x+w*.5,y+h*.16),(x+w*.2,y+h*.45),(x-w*.2,y+h*.5),(x-w*.46,y+h*.25)],p)
+                for _ in range(9): u=k.r.uniform(-.4,.4); vine(k,x+u*w,y+h*.38*(1-abs(u)),k.r.uniform(50,190),p['f'],p['l'],1.3,p['a'],1.6)
+                for _ in range(3): u=k.r.uniform(-.3,.3); stalac(k,x+u*w,y+h*.36,k.r.uniform(30,60),k.r.uniform(60,140),p)
+            for x,b in((640,440),(1180,1010)):   # 배의 갈비뼈
+                for i in range(7): d=(i-3)*36; k.line(spline([(x+d,b),(x+d*1.25-20,b-60),(x+d*1.3-6,b-130+abs(d)*.3)]),10,p['f'],1,1,.4); k.line(spline([(x+d-3,b),(x+d*1.25-23,b-60),(x+d*1.3-9,b-128+abs(d)*.3)]),1.6,p['l'],p['a'])
+                k.line(spline([(x-190,b-40),(x-100,b+8),(x+100,b+8),(x+200,b-70)]),15,p['f'],1,1,.5); k.line(spline([(x-190,b-46),(x-100,b+1),(x+100,b+1),(x+200,b-77)]),1.8,p['l'],p['a'])
+        def near(k):
+            p=P(.74)
+            for x,y,s in((160,H,1),(1150,H,1.2),(1700,620,1)): [weed(k,x+q*s,y-10,k.r.uniform(170,380)*s,p,1) for q in range(-100,110,26)]; rock(k,[(x-130*s,y+30),(x-90*s,y-22),(x+30*s,y-40*s),(x+120*s,y-10),(x+140*s,y+30)],p)
+            for x in(520,600,1420,1500,1960): vine(k,x,0,k.r.uniform(260,560),p['f'],p['l'],2.2,p['a']*.8,2)
+            for x in(760,930): k.line([(x,560),(x+6,1160)],26,p['f'],1,1,1,.05); k.line([(x-8,560),(x-2,1160)],1.8,p['l'],p['a']*.8); hatch(k,[(x+8,570),(x+12,1150)],14,20,p['l'],.4,1)
+            k.line([(700,590),(1000,580)],22,p['f'],1,1,1); k.line([(700,581),(1000,571)],2,p['l'],p['a'])
+        ex=lambda k:[k.fill([(k.w*.5+x,-20),(k.w*.5+x+60,-20),(k.w*.5+x*1.9+90,k.h),(k.w*.5+x*1.9-60,k.h)],GLOW,.07,blur=22,mode=KP) for x in(-300,-140,30,190)]
+    if reg=='observatory':
+        def far(k):
+            p=P(.03)
+            for y in(0,576):
+                for x in np.arange(0,W,256): gothic(k,x+128,y+540,150,470,p,.12,mix(AIR,HAZE,.32)); column(k,x,y+10,y+570,40,p)
+                k.line([(0,y+572),(W,y+572)],14,p['f'],1,1,1); k.line([(0,y+566),(W,y+566)],1.8,p['l'],p['a'],1,1)
+            for _ in range(200): x,y=k.r.uniform(0,W),k.r.uniform(0,H); k.fill(ell(x,y,1.3,1.3,6),GLOW,k.r.uniform(.2,.8))
+            for c in range(9):   # 별자리 선
+                q=[(k.r.uniform(0,W),k.r.uniform(0,H))]; [q.append((q[-1][0]+k.r.uniform(-90,90),q[-1][1]+k.r.uniform(-60,60))) for _ in range(5)]; k.line(q,1.4,GLOW,.4,1,1,0); [k.glow(a,b,12,GLOW,.6) for a,b in q]
+        def mid(k):
+            p=P(.32)
+            for y in(570,1146):
+                for i,x in enumerate(np.arange(110,W,228)): (i+(y>600))%4!=1 and shelf(k,x,y,170,k.r.uniform(300,420),p,7)
+                k.line([(0,y+4),(W,y+4)],16,p['f'],1,1,1); k.line([(0,y-4),(W,y-4)],2,p['l'],p['a'],1,1)
+            armillary(k,340,420,130,P(.36),1); armillary(k,1250,1000,140,P(.36),1); fogs(k,(576,1152),.4)
+        def arc(k):
+            p=P(.56)
+            for y in(0,576):
+                for x in(0,512,1024,1536):
+                    column(k,x,y+150,y+576,54,p); a=ell(x+256,y+170,229,150,40,np.pi,2*np.pi); k.fill(np.concatenate([[(x,y+178)],a,[(x+512,y+178),(x+512,y-2),(x,y-2)]]),p['f']); k.line(a,2.4,p['l'],p['a'],.6,.6); k.line((a-[x+256,y+170])*1.09+[x+256,y+170],1.6,p['l'],p['a']*.6,.3,.3); emblem(k,x+256,y+4,13,p); [scroll(k,x+256+d*30,y+14,1.7,d,p['l'],p['a']*.8,2) for d in(-1,1)]; rosette(k,x,y+80,26,p['l'],p['a'])
+            for x,y,L in((256,24,250),(1280,600,280),(1792,24,170)): k.line([(x,y),(x,y+L)],2.6,p['f'],1,1,1); emblem(k,x,y+L+30,28,p); k.glow(x,y+L+30,70,GLOW,.18)
+        def near(k):
+            p=P(.74); armillary(k,340,1000,190,p,1); k.line([(340,1190),(340,H)],20,p['f'],1,1,1)
+            for x,L in((1180,620),(1560,330),(1700,760)): k.line([(x,-4),(x,L)],5,p['f'],1,1,1); k.line([(x-2,0),(x-2,L)],1.2,p['l'],p['a']); k.fill(ell(x,L+40,44,44),p['f']); emblem(k,x,L+40,38,p,GLOW); k.glow(x,L+40,110,GLOW,.14)
+            for x0,d in((820,1),(2040,-1)):   # 휘장
+                for i in range(7): q=spline([(x0+d*i*20,-4),(x0+d*i*17,300),(x0+d*(i*9-20),560+i*22),(x0+d*(i*10-26),800+i*18)]); k.line(q,30,p['f'],1,1,.5); k.line(q+np.array([-8,0]),1.6,p['l'],p['a']*(.9-.09*i),.8,.2)
+                k.line(spline([(x0-d*26,540),(x0+d*30,590),(x0+d*70,676)]),9,mix(p['f'],GLOW,.4),1,1,1)
+        ex=lambda k:stars(k,160,'fff2d0')
+    if reg=='altar':
+        def far(k):
+            p=P(.03)
+            for y in(570,1146):
+                for i,x in enumerate(np.arange(128,W,256)): statue_(k,x,y,1.75 if i%2 else 1.45,p,i)
+                fogs(k,(y,),.75)
+        def mid(k):
+            p=P(.3)
+            for i,x in enumerate(np.arange(80,W,256)): column(k,x+(30 if i%2 else 0),-20 if i%3 else 200,H+20,66,p)
+            for i,(x,y) in enumerate(((200,150),(710,330),(1230,120),(1740,300),(460,760),(980,860),(1490,740),(1990,880))): chain_(k,x,y-150,y,p,1.4); bell_(k,x,y,1.3,p)
+            fogs(k,(576,1152),.45)
+        def arc(k):
+            p=P(.56)
+            for y in(0,576):
+                k.fill([(0,y),(W,y),(W,y+120),(0,y+120)],p['f']); k.line([(0,y+118),(W,y+118)],2.6,p['l'],p['a'],1,1); k.line([(0,y+10),(W,y+10)],2,p['l'],p['a'],1,1); k.line([(0,y+100),(W,y+100)],1.4,p['l'],p['a']*.5,1,1)
+                for x in np.arange(64,W,128): 
+                    if int(x/128)%2: emblem(k,x,y+56,24,p)
+                    else: [k.line(ell(x,y+56,r,r,30,k.r.uniform(0,3),k.r.uniform(4,6.2)),1.8,p['l'],p['a']*.8,.6,.6) for r in(12,20,28,36)]
+                for x in np.arange(0,W,18): stalac(k,x,y+118,14,k.r.uniform(8,34),p)
+                for x in(256,1024,1792) if y else(640,1408): 
+                    c=p; k.fill([(x-46,y+118),(x+46,y+118),(x+38,y+580),(x-38,y+580)],c['f']); [k.line([(x+u*80,y+120),(x+u*68,y+576)],1.8,c['l'],c['a']*(.8 if abs(u)>.4 else .4)) for u in(-.56,-.25,.25,.56)]; statue_(k,x,y+420,1.1,P(.62),1)
+        def near(k):
+            p=P(.74)
+            for x in(230,300,1380,1900): chain_(k,x,-6,H+6,p,2.2)
+            for x,b in((760,H+20),(1640,H+20)): 
+                q=spline([(x-90,b),(x-70,b-330),(x-40,b-470),(x+16,b-420),(x+60,b-500),(x+80,b-300),(x+96,b)]); k.fill(q,p['f']); k.line(q,2.4,p['l'],p['a']); hatch(k,q,34,14,p['l'],.45,1); emblem(k,x,b-250,34,p); k.line(spline([(x+20,b-420),(x+4,b-300),(x+30,b-180),(x+10,b-60)]),2.6,K)
+        ex=None
+    if reg=='moon':
+        def far(k):
+            p=P(.03)
+            for _ in range(44): shard(k,k.r.uniform(0,W),k.r.uniform(0,H),k.r.uniform(14,70),p,k.r.rand()*3)
+            for x,y,r in((420,330,150),(1430,800,190)): 
+                for q in(1,.82,.62,.4): k.outline(ell(x,y,r*q,r*q*.86),2.2,p['l'],p['a'])
+                [k.line([(x+r*.42*np.cos(t),y+r*.36*np.sin(t)),(x+r*.95*np.cos(t+.1),y+r*.82*np.sin(t+.1))],1.4,p['l'],p['a']*.7) for t in np.linspace(0,6.28,46)]
+        def mid(k):
+            p=P(.32)
+            for i in range(9): x=(i+.5)*W/9+k.r.uniform(-40,40); d=k.r.choice([-1,1]); h=k.r.uniform(420,760); b=[640,1190][i%2]; q=spline([(x-60,b),(x-30+d*20,b-h*.5),(x+d*120,b-h)]); q2=spline([(x+d*120,b-h),(x+40+d*30,b-h*.45),(x+70,b)]); k.fill(np.concatenate([q,q2]),'',1,sh=k.grad((0,b-h),(0,b),[(p['f'],1),(p['f'],1),(p['f'],0)],[0,.55,1])); k.line(q[8:],2.2,p['l'],p['a'],0,.4); hatch(k,q[8:],40,15,p['l'],p['a']*.6,1); k.line(q2[:-8],1.6,p['l'],p['a']*.6,.4,0)
+            for _ in range(14): shard(k,k.r.uniform(0,W),k.r.uniform(0,H),k.r.uniform(20,60),p,k.r.rand()*3)
+            fogs(k,(600,1152),.4)
+        def arc(k):
+            p=P(.58)
+            for x,y,a in((60,0,1.5),(520,0,1.2),(980,0,1.9),(1500,0,1.4),(1880,0,1.7),(300,H,-1.4),(1200,H,-1.8),(1720,H,-1.3)): root_(k,x,y,520,a,34,p)
+        def near(k):
+            p=P(.74)
+            for x,y,a in((200,0,1.3),(1500,0,1.8),(900,H,-1.6)): root_(k,x,y,640,a,60,p)
+            for _ in range(5): shard(k,k.r.uniform(0,W),k.r.uniform(0,H),k.r.uniform(40,90),p,k.r.rand()*3)
+        def ex(k): moon(k,k.w*.5,k.h*.46,k.h*.40,.55); stars(k,60,'ffc0b0')
+    return ex,dict(far=(far,1.,1.1),mid=(mid,1.,.25),arc=(arc,1.25,0),near=(near,1.25,0))
+def truss_v(k,x,y0,y1,w,p):
+    n=int((y1-y0)/w); s=(y1-y0)/n
+    for i in range(n): a=y0+i*s; [k.line(q,w*.11,p['f'],1,1,1,0) or k.line(q,1.3,p['l'],p['a']*.5,1,1) for q in([(x-w/2,a),(x+w/2,a+s)],[(x+w/2,a),(x-w/2,a+s)])]; k.line([(x-w/2,a),(x+w/2,a)],w*.1,p['f'],1,1,1)
+    for d in(-1,1): k.line([(x+d*w/2,y0),(x+d*w/2,y1)],w*.2,p['f'],1,1,1,0); k.line([(x+d*w/2-w*.07,y0),(x+d*w/2-w*.07,y1)],2,p['l'],p['a']*(1 if d<0 else .6),1,1); [k.fill(ell(x+d*w/2+2,v,1.7,1.7,8),p['l'],p['a']) for v in np.arange(y0+16,y1,32)]
+def one(a):
+    reg,l=a; ex,L=lay(reg); sd=[*PAL].index(reg)*10
+    if l=='sky': k=Ink(1280,720,sd+1); sky(k,ex); put(k.img(),f'{G}/art/bg/{reg}_sky.webp',92)
+    elif l=='roots':
+        use('moon'); p=P(.8); im=tile(W,H,lambda k:[root_(k,x,y,560,a,30,p,0,'1c0308','ff5a50') for x,y,a in((150,0,1.4),(700,0,1.8),(1300,0,1.2),(1850,0,1.6),(420,H,-1.5),(1560,H,-1.7),(1000,560,.2))],77,1.); put(im,f'{G}/art/bg/roots.webp',86)
+    else: fn,sc,bl=L[l]; put(tile(W,H,fn,sd+dict(far=2,mid=3,arc=4,near=5)[l],sc,bl),f'{G}/art/bg/{reg}_{l}.webp',86)
+    return a
 if __name__=='__main__':
-    ns=sys.argv[1:] or list(FN)
+    from multiprocessing import Pool
+    regs=sys.argv[1].split(',') if len(sys.argv)>1 else [*PAL]
+    J=[(r,l) for r in regs for l in('arc','mid','near','far','sky')]+([('village','roots')] if len(regs)>3 else [])
     with Pool(4) as p:
-        for x in p.imap_unordered(one,[(n,L) for n in ns for L in ('far','mid')]): print(x,flush=True)
+        for a in p.imap_unordered(one,J): print(*a,flush=True)
