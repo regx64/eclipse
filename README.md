@@ -39,3 +39,9 @@
 | `film`, `play`, `shot` | 장면과 화면 찍기 (세 번째 자리에 `shot`) |
 
 방이 막히지 않는지는 `tools/build_world.py`가 방을 만들 때 능력별로 확인한다.
+
+## 테스터용 웹판 (Vercel)
+
+Vercel 프로젝트 `eclipse-testers`가 `tools/vercel_build.sh`로 이 저장소를 받아 웹판을 만든다. 저장소에 올린다고 자동으로 바뀌지는 않으니, 고친 뒤에는 Vercel에서 다시 배포(Redeploy)한다.
+
+접근 보호(Vercel Authentication)는 **All Deployments**로 둔다. 다른 설정에서는 대표 주소가 로그인 없이 열린다. 테스터에게는 배포 화면에서 만든 공유 링크를 준다.
