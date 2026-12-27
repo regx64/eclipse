@@ -353,7 +353,7 @@ func _title()->void:
 	for i in 60: var g:=i*TAU/60+.013*t; var l:=r+16+22*absf(sin(i*2.7+t*.5)); cv.draw_line(c+Vector2.from_angle(g)*r,c+Vector2.from_angle(g)*l,Color(1,.86,.66,.20*a),2.2,true)
 	cv.draw_circle(c,r+2.5,Color(1,.90,.76,a),true,-1,true); cv.draw_circle(c,r,Color(.016,.018,.032),true,-1,true)
 	var vt:=G.tex("bg/village_mid.webp"); var vs:=vt.get_size(); var q:=.66; var hh:=1420.0*vs.y*(1.0-q)/vs.x; cv.draw_polygon(PackedVector2Array([Vector2(0,H-hh-190),Vector2(W,H-hh-190),Vector2(W,H-hh+6),Vector2(0,H-hh+6)]),PackedColorArray([Color(0.062,0.060,0.138,0),Color(0.062,0.060,0.138,0),Color(0.062,0.060,0.138,0.757*a),Color(0.062,0.060,0.138,0.757*a)])); cv.draw_texture_rect_region(vt,Rect2(-70-20*sin(t*.05),H-hh+6,1420,hh),Rect2(0,vs.y*q,vs.x,vs.y*(1.0-q)),Color(.30,.27,.40,a)); tx("Eclipse",W/2,c.y+22,64,Color(PALE,a),1,fb)
-	if cur and cur.o.get("title",false): tx("잘못 짚은 날짜가 달을 붉게 물들였다",W/2,404,19,Color(PALE,a*.85),1); tx("누르거나, 화살표와 Enter로 고른다",W/2,H-26,17,Color(PALE,a*.75),1)
+	if cur and cur.o.get("title",false): tx("잘못 짚은 날짜가 달을 붉게 물들였다",W/2,404,19,Color(PALE,a*.85),1); tx("누르거나, 화살표와 Enter로 고른다",W/2,H-26,17,Color(PALE,a*.75),1); tx(G.VER,W-24,H-26,16,Color(PALE,a*.75),2)
 func _date()->void:
 	var k:float=ease(date.k,.4); var r:=Rect2(W/2-300,H/2-160,600,300); cv.draw_rect(Rect2(0,0,W,H),Color(0,0,.01,.35*k)); cv.draw_rect(r,Color(.87,.84,.76,.97*k)); cv.draw_rect(r.grow(-9),Color(.36,.32,.28,.6*k),false,1.4); var ic:=Color(.10,.09,.12,k); tx("관측 기록",W/2,r.position.y+52,24,ic,1,fb,false)
 	for i in 2:

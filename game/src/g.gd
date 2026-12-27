@@ -55,6 +55,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
+const VER:="0.2판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 const KEYS:={left=[KEY_LEFT,KEY_A],right=[KEY_RIGHT,KEY_D],up=[KEY_UP,KEY_W],down=[KEY_DOWN,KEY_S],jump=[KEY_SPACE,KEY_Z],swing=[KEY_X,KEY_J],thrust=[KEY_C,KEY_K],dodge=[KEY_SHIFT,KEY_L],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]}
 const PAD:={jump=JOY_BUTTON_A,swing=JOY_BUTTON_X,thrust=JOY_BUTTON_Y,dodge=JOY_BUTTON_RIGHT_SHOULDER,use=JOY_BUTTON_B,map=JOY_BUTTON_BACK,pause=JOY_BUTTON_START,left=JOY_BUTTON_DPAD_LEFT,right=JOY_BUTTON_DPAD_RIGHT,up=JOY_BUTTON_DPAD_UP,down=JOY_BUTTON_DPAD_DOWN}
 const KNAME:={jump="스페이스",swing="X",thrust="C",dodge="Shift",use="E",map="Tab",pause="Esc",up="위",down="아래"}
