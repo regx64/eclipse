@@ -30,8 +30,9 @@ func go(p:Array,side:int,dash:float,jump:float)->bool:
 	await f(3); return ok
 func _ready()->void:
 	m=G.m; m.ui.skip_test=true; m.playing=true; m.busy=false; G.s=G.fresh(); G.s.maxhp=99; for q in ["began","crowbar","s4","fell"]: G.set_flag(q)
-	var n:=0
-	for id in ["L10","L24","F06"]:
+	var n:=0; var ids:=["L10","L24","F06"]
+	for q in OS.get_cmdline_user_args(): if q.begins_with("--room="): ids=Array(q.substr(7).split(","))
+	for id in ids:
 		await m.enter(id,null); await f(10); for e in m.room.foes.get_children(): e.queue_free()
 		for p in pits(m.room):
 			n+=1
@@ -42,4 +43,4 @@ func _ready()->void:
 						for j in ([2.0,1.0,.3,-.3,-1.0,-2.0,-3.0,-4.0] if ab==1 else [.3,-.3]): tries+=1; if await go(p,side,d,j): over.append([side,d,j])
 				var good:=over.is_empty() if ab==1 else over.any(func(q): return q[0]==1) and over.any(func(q): return q[0]==-1)
 				bad+=int(not good); print("통과  " if good else "실패  ",id," 구덩이 ",p," 다리 ","있음" if ab&2 else "없음"," 건넌 횟수 ",over.size(),"/",tries," ",over.slice(0,4))
-	print("구덩이 ",n,"  끝 실패 ",bad+int(n<3)); get_tree().quit(1 if bad or n<3 else 0)
+	print("구덩이 ",n,"  끝 실패 ",bad+int(n<ids.size())); get_tree().quit(1 if bad or n<ids.size() else 0)

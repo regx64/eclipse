@@ -109,6 +109,9 @@ def fill(s):
             if not c: break
             a,b,y=c[r.randint(len(c))]; x=int(r.randint(a+1,max(a+2,b-1)))
             if far(x,y,5) and far(x,y,8,ek): s.ents.append(dict(t='jar',x=x,y=int(y))); used.append((x,y))
+    # 막다른 공간에는 반드시 볼 것이 있다: 가까이에 아무것도 없으면 동전 항아리
+    for x,y in getattr(s,'dead',[]):
+        if all(abs(q['x']-x)+abs(q['y']-y)>22 for q in s.ents if q['t'] not in('foe','jar')): put('secret',(x,y),4,5,4,True,10,k='coin',gate='')
     # 등반 때 달라지는 것: 붉은 뿌리와 다른 적
     if s.id in ASCENT and s.id not in('A12','O01','V01'):
         for a,b,y in spots(s,o,14,6):
@@ -152,6 +155,7 @@ def fill(s):
         for _ in range(s.R['area']//1500):
             i=r.randint(len(xs)); n=sm['wall'][r.randint(len(sm['wall']))]; w,h=PROPS[n]['w']/48,PROPS[n]['h']/48; x,y=xs[i],ys[i]
             if clear(int(x-w-1),int(y-h-1),int(x+w+1),int(y+h+1)) and free(x-w,x+w,y): s.props.append([n,float(x),float(y),0,3])
+    s.props=[p for p in s.props if r.rand()<{0:.56,1:.8,2:.5,3:.7}[p[4]]]      # 덜어 낸다: 화면마다 몇 개만
     s.reachmap=o; return s
 C3=CLAW|LEGS|EYE; BOSSROOM={'L23','F23','W15','A12','M01','O01','R01'}
 def top(s,x): 

@@ -4,6 +4,7 @@ import numpy as np, cv2
 from multiprocessing import Pool
 from scipy import ndimage as nd
 from solver import *
+import chambers
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
 RAW=json.load(open(f'{ROOT}/build/world_raw.json')); LAB=np.load(f'{ROOT}/build/world_raw.npz')['lab']
 PROPS=json.load(open(f'{ROOT}/game/data/props.json')) if os.path.exists(f'{ROOT}/game/data/props.json') else {}
@@ -207,13 +208,7 @@ class Room:
                         if h>8: s.fill(x+2,y-4,x+w//2,y-3,ONEWAY)
                         s.ent.append(dict(t='house',x=x,y=y,w=w,h=h)); n+=1; x+=w+r.randint(8,14)
                     else: x+=3
-    def g_lantern(s):
-        r=s.rng; s.strata(r.randint(11,16),2,(8,13),2,walls=30); xs=np.where(s.M.any(0))[0]
-        for _ in range(max(1,(xs[-1]-xs[0])//60)):      # 위아래로 뚫린 골목
-            x=r.randint(xs[0]+6,xs[-1]-16); ys=np.where(s.M[:,x])[0]; h=r.randint(26,60); y=r.randint(ys[0],max(ys[0]+1,ys[-1]-h)); s.fill(x,y,x+r.randint(9,14),y+h,AIR,only=SOLID)
-        for _ in range(s.R['area']//900):
-            x,y=r.randint(4,s.W-14),r.randint(6,s.H-6); w=r.randint(5,9)
-            if s.M[y-4:y+4,x:x+w].all() and (s.g[y-4:y+4,x:x+w]==AIR).all(): s.fill(x,y,x+w,y+1,ONEWAY)
+    def g_lantern(s): chambers.build(s,'lantern')
     def g_factory(s):
         r=s.rng; xs=np.where(s.M.any(0))[0]; ys=np.where(s.M.any(1))[0]; x=xs[0]+r.randint(12,17); k=r.randint(2)
         while x<xs[-1]-10:
@@ -457,6 +452,26 @@ class Room:
             c=max(big,key=lambda c:c.sum()); f=s.fitmap(ab)&c; G=(f&~np.roll(f,-1,0)).astype(np.uint8)
             p=s.path(o&2,G,ab) if G.any() else None
             if p is None or not s.carve(p,RISE): s.g[c]=SOLID
+    def floors(s,ab):
+        """이어진 빈 곳인데도 못 올라서는 바닥이 없게 한다(문이 하나뿐인 방도 여기서 걸러진다)"""
+        dead=np.zeros_like(s.M)
+        for it in range(60):
+            o=np.zeros_like(s.g)
+            for e in s.ex: o|=s.reach(e,ab)
+            so=np.isin(s.g&15,(SOLID,ONEWAY)); st=s.fitmap(ab)&(np.roll(so,-1,0)|np.roll(np.roll(so,-1,0),-1,1)); st&=~((o&2)>0)&~s.lock&~dead; c=[(b-a,a,b,y) for y in range(4,s.H-2) for a,b in runs1(st[y]) if b-a>=3]
+            if not c: return
+            _,a,b,y=max(c); G=np.zeros_like(s.g); G[y,a:b]=1; p=s.path(o&2,G,ab)
+            if p is None or not s.carve(p,RISE-it//25): dead[y,a:b]=True
+    def notches(s):
+        """한두 칸짜리 좁은 홈과 틈을 메운다"""
+        for _ in range(12):
+            so=np.isin(s.g&15,(SOLID,SLICK)); ch=0
+            for y in range(4,s.H-2):
+                for a,b in runs1(((s.g[y]&15)==AIR)&s.M[y]&~s.lock[y]):
+                    if b-a<=2 and so[y,a-1] and so[y,min(b,s.W-1)] and (so[y+1,a:b].all() or so[y-1,a:b].all()): s.g[y,a:b]=SOLID; ch=1
+                for a,b in runs1((s.g[y]&15)==ONEWAY):
+                    if so[y-1,a:b].all() and so[y+1,a:b].all() and not s.lock[y,a:b].any(): s.g[y,a:b]=SOLID; ch=1
+            if not ch: break
     # ---- 없어도 되는 발판 지우기, 남은 발판은 두꺼운 턱으로
     def plats(s):
         out=[]
@@ -477,7 +492,7 @@ class Room:
     def prune(s):
         abs_=sorted({s.ab}|{s.ab|q for e in s.ex if e['gate'] for q in NEED.get(e['gate'],(63,))}); P0,A0=s.state(abs_); r=s.rng
         def fine():
-            P,A=s.state(abs_); return P>=P0 and A>=A0*.96 and not any(s.stuck(a) for a in abs_)
+            P,A=s.state(abs_); return P>=P0 and A>=A0*(.985 if s.reg=='lantern' else .96) and not any(s.stuck(a) for a in abs_)
         # 방 넓이에 맞춰 넓고 서로 떨어진 것 몇 개만 남기고, 나머지는 길이 끊기지 않는 한 모두 지운다
         # 관문 앞 도움닫기 자리와 아래쪽 문을 덮는 바닥은 남긴다(걷다가 떨어지지 않게)
         held=lambda q: any(q[2]==y and q[0]<b and q[1]>a for a,b,y in s.hold)
@@ -492,8 +507,17 @@ class Room:
             s.g[:]=sv
             if len(L)>1: cut(L[:len(L)//2]); cut(L[len(L)//2:])
         cut(sorted([q for q in L if q not in keep],key=lambda q:(q[2],q[0])))
+        so=lambda: np.isin(s.g&15,(SOLID,SLICK))
+        for a,b,y in s.plats():       # 바닥에서 가까운 발판은 땅에 붙은 단으로
+            if s.lock[y:y+7,a:b].any() or held((a,b,y)) or s.reg!='lantern': continue
+            q=so()[y+1:y+8,a:b]; 
+            if not q.any(0).all() or q.argmax(0).max()>5: continue
+            sv=s.g.copy()
+            for x in range(a,b): n=int(q[:,x-a].argmax()); s.fill(x,y,x+1,y+1+n,SOLID)
+            if not fine(): s.g[:]=sv
         for a,b,y in s.plats():       # 벽이 가까우면 벽에 붙은 턱으로 넓힌다
             if s.lock[y,a:b].any() or held((a,b,y)): continue
+            if s.reg=='lantern' and (so()[y+1:y+7,a:b].any()): continue      # 아래가 낮으면 얇은 채로 둔다
             for x0,x1,t in((a-6,b+6,3),(a-6,b,3),(a,b+6,3),(a-2,b+2,2),(a,b,2)):
                 x0,x1=max(x0,1),min(x1,s.W-1); sl=(slice(y,min(y+t,s.H-1)),slice(x0,x1)); z=s.g[sl]; m=s.M[sl]&~s.lock[sl]&np.isin(z&15,(AIR,ONEWAY)); sv=z.copy()
                 if x1-x0>b-a+4 and not (((s.g[y,x0]&15)==SOLID) or ((s.g[y,x1-1]&15)==SOLID)): continue
@@ -555,10 +579,11 @@ class Room:
         if s.id=='V12' : pass
         ab=base(s.id); s.ab=ab; ok=s.repair(ab)
         if s.id=='O01': o=s.reach(s.ex[0] if s.ex[0]['dir']=='D' else s.ex[1],C|Lg); ok=ok and bool((o[s.obs[1]-3:s.obs[1]+1,s.obs[0]-9:s.obs[0]-2]&2).any())
-        if s.id not in BOSS and s.id not in('R01','O01'): s.pockets(ab); ok=s.repair(ab) and ok
+        if s.id not in BOSS and s.id not in('R01','O01'): s.pockets(ab); s.reg=='lantern' and (s.notches(),s.floors(ab),s.notches()); ok=s.repair(ab) and ok
         s.gates=s.check_gates(ab); before=len(s.plats())
         for a in sorted({ab,ab|C,ab|C|Lg,63}): ok=s.unstick(a) and ok
         if s.id!='R01' and s.id not in BOSS: s.prune()      # 추격전 길과 보스 방은 손으로 짠 그대로 둔다
+        if s.reg=='lantern' and s.id not in BOSS: s.notches(); s.pockets(ab)
         if s.id=='V01': s.slab(65,146,153)      # 첫 방: 동쪽 끝에서 지붕으로 바로 올라가는 디딤돌
         for a in s.abs_all():
             if s.stuck(a): ok=s.unstick(a) and ok
