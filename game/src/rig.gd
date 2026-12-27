@@ -100,6 +100,7 @@ func _mix(dt:float,k:String)->void:
 ## 사람과 걷는 괴물. sp 0..1 걷는 빠르기, air 공중, vy 세로 속도, act 동작 이름, k 동작 진행 0..1
 func walk(dt:float,sp:float,air:=false,vy:=0.0,act:="",k:=0.0)->void:
 	clear(); t+=dt; var b:=sin(t*2.1); var ky:="walk"
+	if idx.has("bar") and not hide_.has("armF_g"): o("bar",9.0,30.0)      # 큰 팔이면 큰 손에 쥔다
 	if air:
 		var u:float=clamp(vy/500.0,-1.0,1.0); var h:=u*.5+.5; _hip(0,0); _leg("legF",lerpf(-1.05,-.45,h),lerpf(.55,.05,h),lerpf(.5,.15,h)); _leg("legB",lerpf(.30,.05,h),lerpf(1.05,.75,h),lerpf(.9,.5,h))
 		r("body",.10-.06*u); r("armB",.5+.5*u); r("armF",-.25-.35*u); r("flap",-.5*u); r("flap_t",-.5*u); r("tail",-.7*u); r("wing",-.35*u); r("head",.10*u); ky="air"; lx=INF
@@ -123,6 +124,14 @@ func walk(dt:float,sp:float,air:=false,vy:=0.0,act:="",k:=0.0)->void:
 			var h:=clampf(q/.24,0.0,1.0)*(1.0-g); r("armF",lerpf(-.35,-1.74,g)+.55*h); r("armB",lerpf(0.0,1.0,g)-.6*h); r("body",.26*g-.10*h); r("head",-.22*g); r("flap",.7*g); r("flap_t",.7*g); _grip(6.0*g-10.0*h)
 			if still: _hip(U*(12.0*g-5.0*h),by+U*(6.0*g+4.0*h)); _plant("legF",U*lerpf(7.0,24.0,g)); _plant("legB",U*-14.0,0.0,.7*g)
 		"wind": var e:=ease(q,.4); r("armF",lerp(0.0,-1.9,e)); r("armB",lerp(0.0,-1.0,e)); r("body",-.16*q); r("head",-.1*q); if still: _hip(-U*2.0*q,by+U*2.5*q); _plant("legF",U*8.0); _plant("legB",U*-10.0)
+		# 준비 동작은 공격마다 다르다. 무엇이 올지 몸을 보고 안다
+		"w_sweep": var e:=ease(q,.35); r("armF",-1.35*e); r("armB",.6*e); r("body",-.24*e); r("head",.12*e); if still: _hip(-U*4.0*e,by+U*3.0*e); _plant("legF",U*11.0); _plant("legB",U*-13.0)      # 뒤로 크게 당긴다: 가로로 휩쓴다
+		"w_high": var e:=ease(q,.4); r("armF",-2.75*e); r("armB",-2.55*e); r("body",-.26*e); r("head",-.30*e); if still: _hip(-U*1.0,by-U*1.0*e); _plant("legF",U*9.0); _plant("legB",U*-9.0)      # 두 팔을 치켜든다: 내려찍는다
+		"w_throw": var e:=ease(q,.4); r("armF",-2.35*e); r("armB",.75*e); r("body",-.34*e); r("head",.10*e); if still: _hip(-U*4.0*e,by+U*2.0*e); _plant("legF",U*12.0,U*5.0*e,-.3*e); _plant("legB",U*-9.0)      # 한 발을 들고 젖힌다: 던진다
+		"w_rush": var e:=ease(q,.4); var c:=sin(t*17.0); r("armF",.55*e); r("armB",.95*e); r("body",.46*e); r("head",-.36*e); if still: _hip(U*3.0*e,by+U*8.0*e); _plant("legF",U*13.0); _plant("legB",U*(-13.0-3.0*c*e),U*maxf(0.0,2.5*c)*e)      # 몸을 낮추고 땅을 긁는다: 달려든다
+		"w_low": var e:=ease(q,.4); r("armF",1.35*e); r("armB",.35*e); r("body",.30*e); r("head",-.15*e); if still: _hip(0,by+U*7.0*e); _plant("legF",U*13.0); _plant("legB",U*-12.0)      # 낮게 숙여 당긴다: 바닥을 훑는다
+		"w_breath": var e:=ease(q,.4); r("armF",.45*e); r("armB",-.55*e); r("body",-.42*e); r("head",-.45*e); if still: _hip(-U*2.0*e,by+U*1.5*e*(1.0+sin(t*22.0)*.3)); _plant("legF",U*8.0); _plant("legB",U*-10.0)      # 가슴을 젖혀 들이마신다: 뱉는다
+		"w_call": var e:=ease(q,.6); r("armF",-1.75*e); r("armB",-1.65*e); r("body",-.06*e); r("head",-.42*e); if still: _hip(0,by); _plant("legF",U*6.5); _plant("legB",U*-6.0)      # 두 팔을 천천히 벌려 든다: 하늘이나 땅에서 온다
 		"hit": var e:=ease(q,.25); r("armF",lerp(-1.9,.8,e)); r("armB",lerp(-1.0,.5,e)); r("body",.22*(1.0-q*.5)); r("head",.12); if still: _hip(U*4.0,by+U*3.0); _plant("legF",U*13.0); _plant("legB",U*-11.0,0.0,.3)
 		"climb": var c:=sin(ph); _hip(U*2.0,0); r("body",-.04); r("armF",-1.9+.35*c); r("armB",-1.7-.35*c); _leg("legF",-1.0+.35*c,.45+.2*c,-.5); _leg("legB",-.75-.35*c,.55-.2*c,-.5); r("flap",.12); r("flap_t",.12); r("head",-.25)
 		"dodge": _hip(U*2.0,U*11.0); r("body",.50); r("head",-.35); r("armB",1.1); r("armF",.55); r("flap",.85); r("flap_t",.85); r("wing",.6); _plant("legF",U*19.0,U*1.0,-.12); _leg("legB",.95,1.25,1.3)

@@ -22,7 +22,8 @@ func struck(dmg:float,d:int,how:String)->bool:
 	hp-=dmg; fl=1.0; kb=d*(230 if not fly else 300)*drag; awake=true; Snd.play("hit",.75); G.m.fx.burst(mid(),9,Color(.05,.05,.08),230,"dot",.5); G.m.fx.burst(mid(),4,G.TINT[room.region],150,"spark",.3)
 	if st=="wind" and how=="thrust" and hp>0: st="rec"; t=.5
 	if hp<=0: _die(d)
-	elif st in["walk"]: st="chase"
+	elif st=="walk": st="chase"; t=.12
+	elif st=="chase": t=minf(t,.12)      # 맞기만 하지 않고 되받아친다
 	return true
 func _die(d:int)->void:
 	dead=true; t=0.0; G.m.slain[key]=1; Snd.play("die",.35,1.35); vel=Vector2(d*170,-220); G.m.fx.coin(mid(),c[8]); G.m.fx.burst(mid(),20,Color(.05,.05,.08),260,"dot",.8); G.m.fx.burst(mid(),9,G.TINT[room.region],110,"motes",1.4,40)
@@ -110,7 +111,7 @@ func _water(dt:float,dp:Vector2,mv:float)->void:
 	vel=vel.lerp(want+Vector2(kb,0),min(1.0,dt*5)); move(dt); if wall!=0: dir=-wall
 func _pose(dt:float,sp:float)->void:
 	var ac:=""; var q:=0.0
-	if st=="wind": ac="wind"; q=1.0-t/c[4]
+	if st=="wind": ac="wind" if fly else {claw="w_sweep",spear="w_rush",lunge="w_rush",rush="w_rush",charge="w_rush",lob="w_throw",coal="w_throw",candle="w_throw",ink="w_throw",burst="w_call"}.get(c[7],"wind"); q=1.0-t/c[4]
 	elif st=="hit": ac="hit" if c[7]!="spear" else "thrust"; q=1.0-t/c[5]
 	if fly: rig.fly(dt,1.0+float(st=="hit"),ac,q)
 	elif k=="eel": rig.eel(dt,1.6 if st=="hit" else .3)

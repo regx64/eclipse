@@ -29,4 +29,4 @@
 | mus/truth.ogg | 은하를 구한 뒤, 관측실 | Edvard Grieg (1843–1907) | Peer Gynt Suite No. 1, Op. 46 – II. The Death of Åse | Musopen 녹음 (위 참고) | 0–264초 | https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-02-AasesDeath.ogg |
 | mus/ending.ogg | 몇 년 뒤 | Edvard Grieg (1843–1907) | Peer Gynt Suite No. 1, Op. 46 – I. Morning Mood | Musopen 녹음 (위 참고) | 0–222초 | https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-01-Morning.ogg |
 
-효과음은 모두 `tools/gen_audio.py`로 합성했다. 외부 음원을 쓰지 않았다.
+효과음과 배경 소리는 모두 `tools/gen_audio.py`와 `tools/gen_amb.py`로 합성했다. 외부 음원을 쓰지 않았다.

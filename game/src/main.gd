@@ -3,7 +3,7 @@ extends Node
 const Z:=1.2; const VW:=1280.0/Z; const VH:=720.0/Z
 var bgl:CanvasLayer; var bg:ColorRect; var world:Node2D; var cam:Camera2D; var room:Room; var pl:Player; var fx:Fx; var ui:Ui; var story:Story; var stage:Stage; var fade:ColorRect; var post:ColorRect; var eun:Follower; var motes:Node2D
 var busy:=false: set=_busy
-var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0; var rest_t:=0.0; var ftw:Tween
+var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0; var rest_t:=0.0; var stop_u:=0; var ftw:Tween
 func _busy(v:bool)->void:
 	busy=v
 	if pl: pl.lock=v; pl.auto=0.0
@@ -25,7 +25,7 @@ func _ready()->void:
 		var n=sc.new(); n.name="Test"; add_child(n); return
 	title()
 func title()->void:
-	playing=false; busy=true; clear_room(); stage.clear(); get_tree().paused=false; Engine.time_scale=1.0; Snd.music("title"); ui.open_title(); fade_to(0.0,1.6)
+	playing=false; busy=true; Snd.ambient(""); clear_room(); stage.clear(); get_tree().paused=false; Engine.time_scale=1.0; Snd.music("title"); ui.open_title(); fade_to(0.0,1.6)
 func fade_to(a:float,t:=.35,c:=Color(.008,.01,.018))->void:
 	if ui and ui.skip: fade.color=Color(c.r,c.g,c.b,a); await get_tree().process_frame; return
 	fade.color=Color(c.r,c.g,c.b,fade.color.a); if ftw: ftw.kill()      # 겹치면 나중 것이 이긴다
@@ -76,7 +76,7 @@ func enter(id:String,e,at=null)->void:
 		elif e.dir=="U": pl.vel.y=60
 	populate(); story.on_room(); _bg(); cpos=pl.position-Vector2(0,60); _cam(0.0,true); ext_ok=false
 	if not G.s.seen.has(id) or G.s.seen[id].length()!=_bw()*_bh(): G.s.seen[id]="0".repeat(_bw()*_bh())
-	_seen(); ui.enter_room(room.d,old); Snd.music(music_for()); trans=false; fade_to(0.0,.4)
+	_seen(); ui.enter_room(room.d,old); Snd.music(music_for()); Snd.ambient(room.region); trans=false; fade_to(0.0,.4)
 	await get_tree().physics_frame
 func music_for()->String:
 	if boss and boss.on: return {lamplighter="b_lamp",foreman="b_foreman",ferryman="b_ferry",mother="b_mother",moon="b_moon"}[boss.k]
@@ -177,6 +177,7 @@ func pair(id:String,i:int):
 func travel(i:int)->void:
 	trans=true; var e=room.d.ex[i]; var q=pair(room.id,i); var v:=pl.vel; pl.lock=true; pl.auto=1.0 if e.dir=="R" else -1.0 if e.dir=="L" else 0.0; await fade_to(1.0,.18); await enter(e.to,q)
 	if q!=null and q.dir=="D" and pl.cling==0: pl.vel.y=-300
+	if q!=null and e.dir in["L","R"]: pl.vel.x=v.x      # 달리던 빠르기 그대로 들어선다
 func blink(f:Callable)->void:
 	busy=true; await fade_to(1.0,.16); f.call()
 	if pl: _cam(0.0,true)
@@ -184,7 +185,9 @@ func blink(f:Callable)->void:
 func shake(n:float)->void: shk=min(16.0,shk+n)
 func stop(t:float)->void:
 	if DisplayServer.get_name()=="headless": return
-	Engine.time_scale=.04; await get_tree().create_timer(t,true,false,true).timeout; Engine.time_scale=1.0
+	var u:=Time.get_ticks_msec()+int(t*1000); if u<=stop_u: return
+	stop_u=u; Engine.time_scale=.04; await get_tree().create_timer(t,true,false,true).timeout
+	if stop_u==u: Engine.time_scale=1.0      # 겹치면 더 긴 쪽이 끝날 때 풀린다
 # ---- 지도: 지나간 자리만 밝힌다
 func _bw()->int: return int(ceil(room.w/10.0))
 func _bh()->int: return int(ceil(room.h/8.0))

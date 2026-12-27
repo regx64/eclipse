@@ -370,7 +370,7 @@ func _hud()->void:
 			var u:=1.0+.06*sin(t*3+i); var fl:PackedVector2Array=[]; for j in 13: var g:=j/12.0*TAU; fl.append(p+Vector2(sin(g)*6.2*(1.0-.5*max(0.0,cos(g))),-cos(g)*8.4*u+1.5))
 			cv.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(24,24),Vector2(48,48)),false,Color(1,.7,.35,.33*a)); cv.draw_colored_polygon(fl,Color(1,.84,.56,a) if G.s.hp>1 else Color(1,.45,.38,a*(.65+.35*sin(t*7))))
 	cv.draw_texture_rect(G.tex("props/coin.webp"),Rect2(22,60,56,56),false,Color(1,1,1,a)); tx(str(int(round(coin_v))),76,96,23,Color(GOLD if coin_t>0 else PALE,a),0,fb)
-	if goal_ and boss==null and goal_t>0 and not (area and area[1]!=""):
+	if goal_ and boss==null and not (G.m.chase and G.m.chase.on) and goal_t>0 and not (area and area[1]!=""):
 		var ga:=a*clampf(minf(goal_t,(7.0-goal_t)*2.0),0,1); tx(goal_[2],W-40,96 if G.touch else 50,19,Color(PALE,ga*.95),2); tx("할 일",W-40-f.get_string_size(goal_[2],0,-1,19).x-14,96 if G.touch else 50,16,Color(GOLD,ga),2)
 func _bossbar()->void:
 	var a:=hud; var w:=620.0; var x:=W/2-w/2; var y:=H-52.0; tx(boss[0],W/2,y-14,21,Color(PALE,a),1,fb); cv.draw_rect(Rect2(x-3,y-3,w+6,12),Color(INK,.85*a)); cv.draw_rect(Rect2(x,y,w*bossv,6),Color(1,1,1,.5*a)); cv.draw_rect(Rect2(x,y,w*boss[1],6),Color(.92,.36,.33,a) if not boss.size()>2 else Color(1,.86,.62,a)); cv.draw_line(Vector2(x-14,y+3),Vector2(x-3,y+3),Color(PALE,a),1.5); cv.draw_line(Vector2(x+w+3,y+3),Vector2(x+w+14,y+3),Color(PALE,a),1.5)

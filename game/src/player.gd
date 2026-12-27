@@ -51,7 +51,7 @@ func _physics_process(dt:float)->void:
 	if tc&8 and not G.m.busy: _spike()
 	elif ground and not (tc&56) and not (at(-hw,-6)&8 or at(hw,-6)&8) and _firm(-hw+2) and _firm(hw-2): safe=position
 	_attack(dt,fr,ay)
-	trail.append([position,face,ground or swim,absf(vel.x)]); if trail.size()>90: trail.pop_front()
+	trail.append([position,face,ground or swim,absf(vel.x),"climb" if cling!=0 else "swim" if swim else ""]); if trail.size()>90: trail.pop_front()
 	_anim(dt,ax)
 func _dry(dt:float,ax:float,ay:float,sp:float,ab:int,fr:bool)->void:
 	var jumped:=false
@@ -147,6 +147,6 @@ func _anim(dt:float,_ax:float)->void:
 	elif swim: rig.walk(dt,0,false,0,"swim",0)
 	elif not g: rig.walk(dt,0,true,vel.y)
 	else: rig.walk(dt,sp if absf(vel.x)>12 else 0.0)
-	if ground and rig.step and rig.key=="walk": Snd.play("step",.17)
+	if ground and rig.step and rig.key=="walk": Snd.play({factory="step_m",rail="step_m",water="step_w",village="step_g"}.get(room.region,"step"),.17,1.0,.12)
 	rig.step=false
 	rig.modulate.a=1.0 if inv<=0 or dead or G.m.busy or fmod(inv,.16)>.06 else .35; rig.flash(clamp(stun*4,0,.7) if stun>0 and pose=="" else 0.0)

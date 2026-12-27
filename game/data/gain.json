@@ -1,0 +1,32 @@
+{
+"mus": {
+"altar": -1.0,
+"ascent": 1.1,
+"b_ferry": -1.8,
+"b_foreman": 0.3,
+"b_lamp": 2.0,
+"b_moon": -1.1,
+"b_mother": -2.0,
+"chase": -2.8,
+"ending": 0.0,
+"factory": 2.3,
+"lantern": 0.1,
+"moon": -0.6,
+"observatory": -0.7,
+"rail": -0.2,
+"title": 0.3,
+"truth": -0.5,
+"village": -2.0,
+"water": -0.9
+},
+"amb": {
+"village": -14.1,
+"lantern": -13.9,
+"factory": -12.7,
+"rail": -11.7,
+"water": -13.4,
+"observatory": -13.0,
+"altar": -15.2,
+"moon": -14.9
+}
+}

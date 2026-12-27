@@ -29,7 +29,7 @@ def rights():
     src={k:v for k,v in (l.split(' ',1) for l in open(SRC+'/list.txt').read().strip().split('\n'))}
     o=['# 음악 권리 기록','','모든 녹음은 Musopen이 2012년 모금으로 녹음해 퍼블릭 도메인으로 공개한 것이다. 비영리 조건이 붙은 녹음은 없다.','','- 모음 주소: https://archive.org/details/MusopenCollectionAsFlac','- 이용 조건: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/). 위 주소의 항목 정보(licenseurl)에서 확인','- 확인한 날짜: 2026-12-27','- 연주자: 모음 페이지는 곡마다 연주자를 따로 적지 않는다. 같은 녹음을 올린 위키미디어 공용의 일부 파일은 "Musopen Symphony Orchestra"로 적혀 있다. **스팀에 올리기 전에 musopen.org의 곡별 페이지에서 악단 이름을 한 번 더 확인할 것** (이 작업 환경에서는 musopen.org 접속이 막혀 확인하지 못했다).','- 고친 것: 필요한 길이로 자르고 음량을 맞춘 뒤 앞뒤를 서서히 줄였다.','','| 게임 파일 | 쓰는 곳 | 작곡가 | 곡 | 연주 | 쓴 구간 | 원본 |','| --- | --- | --- | --- | --- | --- | --- |']
     for k,(f,s,l,u,c,t) in M.items(): o.append(f'| mus/{k}.ogg | {u} | {c} | {t} | Musopen 녹음 (위 참고) | {s}–{s+l}초 | https://archive.org/download/MusopenCollectionAsFlac/{src[f]} |')
-    o+=['','효과음은 모두 `tools/gen_audio.py`로 합성했다. 외부 음원을 쓰지 않았다.']; open(A+'/MUSIC_RIGHTS.md','w').write('\n'.join(o)+'\n')
+    o+=['','효과음과 배경 소리는 모두 `tools/gen_audio.py`와 `tools/gen_amb.py`로 합성했다. 외부 음원을 쓰지 않았다.']; open(A+'/MUSIC_RIGHTS.md','w').write('\n'.join(o)+'\n')
 R=32000; rs=np.random.RandomState(1)
 def T(d): return np.arange(int(R*d))/R
 def nz(d): return rs.randn(int(R*d))
