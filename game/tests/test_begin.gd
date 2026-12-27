@@ -19,7 +19,11 @@ func _ready()->void:
 	m.title(); await w(1.0); await key(KEY_ENTER); await w(.3); await key(KEY_ENTER)
 	var n:=0
 	while not m.playing and n<900: await key(KEY_ENTER); n+=1
-	ck(m.playing,"프롤로그가 끝난다"); await moves("새로 하기")
+	ck(m.playing,"프롤로그가 끝난다"); var q:=0
+	while not (m.ui.dlg and m.ui.dlg.w=="성현") and q<80: await w(.1); q+=1
+	ck(m.ui.dlg!=null and m.ui.dlg.s.begins_with("어귀로 가자"),"어디로 갈지 말한다"); q=0
+	while (m.ui.dlg or m.busy) and q<20: await key(KEY_ENTER); q+=1
+	ck(not m.busy,"말이 끝나면 풀린다"); await moves("새로 하기")
 	var c:=[0]; m.busy=true; var f:=func(): await m.ui.read("가","나"); m.busy=false; c[0]+=1
 	f.call(); await w(.8); m.pl.ground=true; await key(KEY_ENTER); await w(.3); ck(c[0]==1 and m.ui.note_==null and not m.busy,"쪽지를 닫은 키로 다시 열리지 않는다")
 	G.save(); m.title(); await w(1.0); ck(m.ui.cur.i[0].k=="c","이어 하기가 있다"); await key(KEY_ENTER); await w(.3); await key(KEY_ENTER); await moves("이어 하기")
