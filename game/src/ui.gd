@@ -298,11 +298,11 @@ func _menu()->void:
 	if n>vis: tx("%d / %d"%[cur.s+1,n],r.end.x-40,r.end.y-24,16,Color(DIMC,k),2)
 	var ds:=lay(str(cur.i[cur.s].get("d",o.get("foot",""))),f,18,650); for i in ds.size(): tx(ds[i],W/2,r.end.y-46+i*24,18,Color(DIMC,k),1)
 func _title()->void:
-	titl=min(1.0,titl+.01); var a:=titl; cv.draw_texture_rect(G.tex("bg/observatory_sky.webp"),Rect2(0,0,W,H),false,Color(.62,.55,.72,a)); var c:=Vector2(W/2,232); var r:=118.0
+	titl=min(1.0,titl+get_process_delta_time()*.6); var a:=titl; cv.draw_rect(Rect2(0,0,W,H),Color(.01,.012,.022)); cv.draw_texture_rect(G.tex("bg/observatory_sky.webp"),Rect2(0,0,W,H),false,Color(.62,.55,.72,a)); var c:=Vector2(W/2,232); var r:=118.0
 	for i in 5: cv.draw_texture_rect(Room.glow_tex(),Rect2(c-Vector2.ONE*(r*(1.7+i*.5)),Vector2.ONE*2*(r*(1.7+i*.5))),false,Color(1,.72,.45,.16*a))
 	for i in 60: var g:=i*TAU/60+.013*t; var l:=r+16+22*absf(sin(i*2.7+t*.5)); cv.draw_line(c+Vector2.from_angle(g)*r,c+Vector2.from_angle(g)*l,Color(1,.86,.66,.20*a),2.2,true)
 	cv.draw_circle(c,r+2.5,Color(1,.90,.76,a),true,-1,true); cv.draw_circle(c,r,Color(.016,.018,.032),true,-1,true)
-	cv.draw_texture_rect(G.tex("bg/village_near.webp"),Rect2(-120-20*sin(t*.05),H*.30,1540,866),false,Color(.13,.14,.20,a)); cv.draw_rect(Rect2(0,H*.78,W,H*.22),Color(INK,.5*a)); tx("Eclipse",W/2,c.y+22,64,Color(PALE,a),1,fb)
+	var vt:=G.tex("bg/village_mid.webp"); var vs:=vt.get_size(); var q:=.66; var hh:=1420.0*vs.y*(1.0-q)/vs.x; cv.draw_polygon(PackedVector2Array([Vector2(0,H-hh-190),Vector2(W,H-hh-190),Vector2(W,H-hh+6),Vector2(0,H-hh+6)]),PackedColorArray([Color(0.062,0.060,0.138,0),Color(0.062,0.060,0.138,0),Color(0.062,0.060,0.138,0.757*a),Color(0.062,0.060,0.138,0.757*a)])); cv.draw_texture_rect_region(vt,Rect2(-70-20*sin(t*.05),H-hh+6,1420,hh),Rect2(0,vs.y*q,vs.x,vs.y*(1.0-q)),Color(.30,.27,.40,a)); tx("Eclipse",W/2,c.y+22,64,Color(PALE,a),1,fb)
 	if cur and cur.o.get("title",false): tx("잘못 짚은 날짜가 달을 붉게 물들였다",W/2,404,19,Color(PALE,a*.85),1)
 func _date()->void:
 	var k:float=ease(date.k,.4); var r:=Rect2(W/2-300,H/2-160,600,300); cv.draw_rect(Rect2(0,0,W,H),Color(0,0,.01,.35*k)); cv.draw_rect(r,Color(.87,.84,.76,.97*k)); cv.draw_rect(r.grow(-9),Color(.36,.32,.28,.6*k),false,1.4); var ic:=Color(.10,.09,.12,k); tx("관측 기록",W/2,r.position.y+52,24,ic,1,fb,false)

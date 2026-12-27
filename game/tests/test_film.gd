@@ -7,6 +7,7 @@ func _ready()->void:
 	await m.stage.call("scene"+a.scene,m.story); print("SCENE_END ",a.scene); get_tree().quit()
 func _snap(a)->void:
 	# 찍을 때만 그린다. --fixed-fps 가 있어야 하고, GPU 입자를 쓰게 되면 지워야 한다.
+	if OS.has_feature("web"): return   # 웹에서는 브라우저가 찍는다
 	RenderingServer.render_loop_enabled=false
 	for i in int(a.max):
 		await get_tree().create_timer(float(a.every)-.2).timeout; RenderingServer.render_loop_enabled=true

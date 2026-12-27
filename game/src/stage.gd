@@ -49,7 +49,7 @@ func tw(o:Object,p:String,v,t:float)->Tween: var q:=create_tween(); q.tween_prop
 func rope(x:float,y:float)->void: prop("bigbell",x,40,1.35); var l:=Line2D.new(); l.points=PackedVector2Array([Vector2(x,250),Vector2(x+3,330),Vector2(x,y)]); l.width=4; l.default_color=Color(.42,.38,.34); root.add_child(l)
 func shaft(c:Color,a:float)->Polygon2D:
 	"""창으로 들어와 바닥에 눕는 빛"""
-	var q:=Polygon2D.new(); var w:=win.sz.x/2; var x:=win.position.x; q.polygon=PackedVector2Array([Vector2(x-w,win.position.y+win.sz.y/2),Vector2(x+w,win.position.y+win.sz.y/2),Vector2(x+w*2.5,FY+40),Vector2(x-w*.6,FY+40)]); q.color=Color(c.r,c.g,c.b,a); var m:=CanvasItemMaterial.new(); m.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD; q.material=m; root.add_child(q); return q
+	var q:=Polygon2D.new(); var w:=win.sz.x/2; var x:=win.position.x; q.polygon=PackedVector2Array([Vector2(x-w,win.position.y+win.sz.y/2),Vector2(x+w,win.position.y+win.sz.y/2),Vector2(x+w*2.5,FY+40),Vector2(x-w*.6,FY+40)]); q.modulate=Color(c.r,c.g,c.b,a); var m:=CanvasItemMaterial.new(); m.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD; q.material=m; root.add_child(q); return q
 # ---- 1. 사건의 밤
 func scene1(s:Story)->void:
 	set_("observatory",Color(.085,.085,.145),860,270,Vector2(250,270)); win.open=1.0; win.cloud=1.0; win.town=true; win.moon=.0; prop("bookshelf",130,FY,1.6); prop("starchart",330,250,1.5); prop("desk",430,FY,1.5); rope(1090,470); lamp(480,470,230)
@@ -57,8 +57,8 @@ func scene1(s:Story)->void:
 	var bell:=func(): j.rig.turn(1); j.go(1050,90); await s.w(2.6); j.act("reach"); await s.w(.8); s.snd("bell",1.0); G.m.stage.tw(win,"fire",1.0,4.5); await s.w(1.8); s.snd("bell",.8); await s.w(3.4)
 	await s.play("1",0,{4:func(): f.act("give"); s.snd("page",.5); await s.w(.9); f.act(""); j.rig.turn(1); await s.w(1.7); j.act("reach"); await s.w(.5),6:bell},0,7)
 	await G.m.fade_to(1.0,.9)
-	set_("lantern",Color(.10,.085,.10),700,280,Vector2(230,240)); win.open=1.0; win.cloud=.55; win.red=0.0; prop("bed",1010,FY,1.5); prop("desk",260,FY,1.3); lamp(300,480,240); var sh:=shaft(Color(.8,.82,.9),.05); var k:=actor("eunha_kid",690,1,1.75); k.rig.turn(-1); f=actor("father",380,1); f.rig.dress(0,true,false); over(); await G.m.fade_to(0.0,1.0); tw(win,"cloud",0.0,6.0); tw(sh,"color:a",.16,6.0); await s.w(.8)
-	await s.play("1",0,{12:func(): k.act("reach"); s.snd("door",.4,1.3); tw(win,"open",0.0,1.0); tw(sh,"color:a",.03,1.0); await s.w(1.6); k.act(""); tw(win,"red",1.0,4.0); tw(sh,"color",Color(1,.12,.10,.10),4.0); tw(tint,"color:a",.20,5.0); s.snd("cry",.25,.4); await s.w(5.0)},8)
+	set_("lantern",Color(.10,.085,.10),700,280,Vector2(230,240)); win.open=1.0; win.cloud=.55; win.red=0.0; prop("bed",1010,FY,1.5); prop("desk",260,FY,1.3); lamp(300,480,240); var sh:=shaft(Color(.8,.82,.9),.05); var k:=actor("eunha_kid",690,1,1.75); k.rig.turn(-1); f=actor("father",380,1); f.rig.dress(0,true,false); over(); await G.m.fade_to(0.0,1.0); tw(win,"cloud",0.0,6.0); tw(sh,"modulate:a",.16,6.0); await s.w(.8)
+	await s.play("1",0,{12:func(): k.act("reach"); s.snd("door",.4,1.3); tw(win,"open",0.0,1.0); tw(sh,"modulate:a",.03,1.0); await s.w(1.6); k.act(""); tw(win,"red",1.0,4.0); tw(sh,"modulate",Color(1,.12,.10,.10),4.0); tw(tint,"color:a",.20,5.0); s.snd("cry",.25,.4); await s.w(5.0)},8)
 	await G.m.fade_to(1.0,1.6); await s.w(.8)
 # ---- 2. 열하루 전
 func scene2(s:Story)->void:
@@ -81,8 +81,8 @@ func scene16(s:Story)->void:
 	await s.w(1.6)
 # ---- 17. 일식 아침
 func scene17(s:Story)->void:
-	set_("observatory",Color(.12,.12,.17),820,260,Vector2(230,240)); win.open=.0; win.moon=0; win.cloud=.0; win.day=1.0; prop("starchart",130,230,1.4); var en:=prop("moonengine",420,FY,1.35); lamp(420,FY-300,170,.35,Color(1,.4,.35)); var f:=actor("father",560,1); f.rig.dress(int(G.s.ab),false,true); var e:=actor("eunha",800,-1); prop("ritetable",1040,FY,1.5); prop("candles",1180,FY,1.3); lamp(1050,470,200); over(); await G.m.fade_to(0.0,1.4); await s.w(.8)
-	await s.play("17",0,{3:func(): f.act("reach"); await s.w(1.5),7:func(): f.act(""); f.go(420,110); await s.w(1.9); e.rig.turn(-1); s.snd("clank"); s.snd("dial",.8,.6); G.m.shake(7); tw(win,"open",1.0,1.5); tw(f,"position:y",-300.0,2.6).set_parallel(); tw(en,"position:y",en.position.y-900,2.6); await s.w(2.8)})
+	set_("observatory",Color(.12,.12,.17),820,260,Vector2(230,240)); win.open=.0; win.moon=0; win.cloud=.0; win.day=1.0; prop("starchart",130,230,1.4); var en:=prop("moonengine",420,FY,1.35); var egl:=lamp(420,FY-300,170,.35,Color(1,.4,.35)); var f:=actor("father",560,1); f.rig.dress(int(G.s.ab),false,true); var e:=actor("eunha",800,-1); prop("ritetable",1040,FY,1.5); prop("candles",1180,FY,1.3); lamp(1050,470,200); over(); await G.m.fade_to(0.0,1.4); await s.w(.8)
+	await s.play("17",0,{3:func(): f.act("reach"); await s.w(1.5),7:func(): f.act(""); f.go(420,110); await s.w(1.9); e.rig.turn(-1); s.snd("clank"); s.snd("dial",.8,.6); G.m.shake(7); tw(win,"open",1.0,1.5); tw(f,"position:y",-300.0,2.6).set_parallel(); tw(en,"position:y",en.position.y-900,2.6); tw(egl,"position:y",egl.position.y-900,2.6); await s.w(2.8)})
 # ---- 18. 몇 년 뒤
 func scene18(s:Story)->void:
 	set_("observatory",Color(.085,.085,.145),820,270,Vector2(270,290)); win.open=1.0; win.cloud=1.0; win.moon=0; win.town=true; prop("bookshelf",110,FY,1.6); prop("starchart",300,240,1.5); prop("desk",500,FY,1.6); rope(1100,470); var lp:=lamp(555,460,240); var i_:=actor("isu_adult",1040,-1); var e:=actor("eunha_adult",660,1); over(); await G.m.fade_to(0.0,2.6); await s.w(1.0)

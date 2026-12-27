@@ -67,6 +67,7 @@ func _physics_process(dt:float)->void:
 	elif rig: rig.walk(dt,0,false,0,pose,1.0)
 	match t:
 		"ability":
+			if spr==null: return   # 이미 얻은 능력
 			spr.position.y=-70+sin(bob*1.8)*7; gl.modulate.a=.5+.16*sin(bob*2.6); if randf()<dt*7: G.m.fx.burst(position+Vector2(randf_range(-30,30),-10),1,Color(1,.4,.34),20,"motes",1.4,30)
 			if not used and pl.box().intersects(Rect2(position.x-26,position.y-90,52,90)) and not G.m.busy and pl.ground: used=true; G.m.story.morph(self)
 		"note","secret": if spr and (t=="note" or e.k!="coin"): spr.position.y+=sin(bob*2.2)*.12
