@@ -9,7 +9,7 @@ const TINT:={village=Color("c6c8e8"),lantern=Color("bcd0ff"),factory=Color("f2bd
 var rooms:={}; var links:=[]; var scenes:={}; var notes:={}; var props:={}; var tiles:={}; var rigs:={}
 var s:={}; var slot:=0; var opt:={music=0.7,sfx=0.8,shake=1.0,full=false}
 var m   # 주 화면 (main.gd)
-var _tex:={}
+var _tex:={}; var booted:=false   # 웹은 사람이 눌렀을 때만 전체 화면이 된다
 func _ready()->void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	var w=json("world"); rooms=w.rooms; links=w.links
@@ -51,7 +51,7 @@ func save_opt()->void:
 	apply_opt()
 func apply_opt()->void:
 	Snd.set_vol(opt.music,opt.sfx)
-	if DisplayServer.get_name()!="headless" and not OS.has_feature("web"):
+	if DisplayServer.get_name()!="headless" and (booted or not OS.has_feature("web")):
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
@@ -65,6 +65,8 @@ func _input_map()->void:
 		var b:=InputEventJoypadButton.new(); b.button_index=PAD[a]; InputMap.action_add_event(a,b)
 	for q in [["left",JOY_AXIS_LEFT_X,-1.0],["right",JOY_AXIS_LEFT_X,1.0],["up",JOY_AXIS_LEFT_Y,-1.0],["down",JOY_AXIS_LEFT_Y,1.0]]:
 		var m:=InputEventJoypadMotion.new(); m.axis=q[1]; m.axis_value=q[2]; InputMap.action_add_event(q[0],m)
-func keys(t:String)->String: return t.format(KNAME)
+const KTOUCH:={jump="뛰기 단추",swing="휘두르기 단추",thrust="찌르기 단추",dodge="피하기 단추",use="살피기 단추",map="지도 단추",pause="멈춤 단추",up="위",down="아래"}
+var touch:=false   # 마지막 조작이 손가락이었나
+func keys(t:String)->String: return t.replace("{dodge} 키로","{dodge}로").format(KTOUCH) if touch else t.format(KNAME)
 func hash2(x:int,y:int)->int:
 	var h:=(x*73856093)^(y*19349663); h=(h^(h>>13))*1274126177; return (h^(h>>16))&0x7fffffff

@@ -16,7 +16,7 @@ func _ready()->void:
 	var pp:=CanvasLayer.new(); pp.layer=8; add_child(pp); post=ColorRect.new(); post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter=Control.MOUSE_FILTER_IGNORE; var pm:=ShaderMaterial.new(); pm.shader=preload("res://shaders/post.gdshader"); post.material=pm; pp.add_child(post)
 	stage=Stage.new(); add_child(stage)
 	var fd:=CanvasLayer.new(); fd.layer=20; add_child(fd); fade=ColorRect.new(); fade.set_anchors_preset(Control.PRESET_FULL_RECT); fade.mouse_filter=Control.MOUSE_FILTER_IGNORE; fade.color=Color(.008,.01,.018,1); fd.add_child(fade)
-	ui=Ui.new(); add_child(ui); story=Story.new(); add_child(story)
+	ui=Ui.new(); add_child(ui); add_child(Pad.new()); G.booted=true; story=Story.new(); add_child(story)
 	var t:=""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--test="): t=a.substr(7)
 	if t!="" and ResourceLoader.exists("res://tests/test_%s.gd"%t): 
@@ -36,7 +36,7 @@ func continue_game(slot:int)->void:
 	if not G.load_slot(slot): return
 	slain={}; Snd.play("ok"); await fade_to(1.0,.6); ui.close(); _start()
 func _start()->void:
-	playing=true; G.s.hp=G.s.maxhp; await enter(G.s.room,null); await story.on_start()
+	playing=true; busy=false; G.s.hp=G.s.maxhp; await enter(G.s.room,null); await story.on_start()
 func clear_room()->void:
 	boss=null; chase=null; focus=null; czt=1.0; fx.clear(); ui.boss=null
 	if room: room.queue_free(); room=null
