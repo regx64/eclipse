@@ -3,6 +3,7 @@ class_name Ui extends CanvasLayer
 const W:=1280.0; const H:=720.0; const INK:=Color(.018,.022,.036); const PALE:=Color(.90,.91,.95); const DIMC:=Color(.62,.65,.74); const GOLD:=Color(.96,.80,.52); const RED:=Color(1,.44,.40)
 var cv:Control; var f:Font; var fb:Font; var hurt_t:=0.0; var coin_t:=0.0; var coin_v:=0.0; var boss=null; var bossv:=1.0; var dlg=null; var cur=null; var toasts:=[]; var hint_=null; var hinted:={}; var area=null; var voice_=null; var map_dirty:={}; var mtex:={}; var mapv=null; var pr=null; var hud:=1.0; var note_=null; var date=null; var cred=null; var titl:=0.0; var t:=0.0; var skip_test:=false; var hold:=0.0; var said:=[]; var test_pick:=-1; var auto:=false
 const NAMEC:={"성현":Color(.74,.82,1),"은하":Color(1,.80,.62),"이수":Color(1,.90,.58),"덕순":Color(.86,.94,.76),"도만":Color(.94,.78,.96),"순임":Color(.72,.95,.92),"문해":Color(.66,.90,1),"진호":Color(.82,.76,1)}
+var skippable:=false; var skip:=false; var skh:=0.0; var skt:=0.0; var card_=null; var goal_t:=0.0; var goal_=null   # 장면 건너뛰기, 장면 제목, 할 일
 func _ready()->void:
 	layer=30; process_mode=Node.PROCESS_MODE_ALWAYS; f=load("res://art/font/r.ttf"); fb=load("res://art/font/b.ttf"); cv=Control.new(); cv.set_anchors_preset(Control.PRESET_FULL_RECT); cv.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(cv); cv.draw.connect(_paint)
 # ---- 마우스와 손가락. 한 프레임만 살아 있다
@@ -19,7 +20,7 @@ func _input(e:InputEvent)->void:
 		mpos=e.position
 		match e.button_index:
 			MOUSE_BUTTON_LEFT:
-				if e.pressed: press=not clear_(); dragl=0.0   # 놀이 중에 누른 손가락이 방금 연 메뉴를 닫지 않게
+				if e.pressed: press=not clear_() or skippable; dragl=0.0   # 놀이 중에 누른 손가락이 방금 연 메뉴를 닫지 않게
 				elif press: press=false; tap=tap or dragl<24.0
 			MOUSE_BUTTON_RIGHT: rtap=rtap or not e.pressed
 			MOUSE_BUTTON_WHEEL_UP: wheel-=int(e.pressed)
@@ -28,7 +29,10 @@ func clear_()->bool: return cur==null and mapv==null and note_==null and dlg==nu
 func hit(a:String)->bool: return Input.is_action_just_pressed(a)
 func use_()->bool:
 	"""가만히 서서 위를 눌러도 살핀다"""
-	return hit("use") or (hit("up") and G.m.pl.ground and G.m.pl.act=="" and G.m.pl.dash_t<=0 and absf(G.m.pl.vel.x)<330 and not (G.m.pl.stun>0))
+	return hit("use") or (hit("up") and not _foe_near() and G.m.pl.ground and G.m.pl.act=="" and G.m.pl.dash_t<=0 and absf(G.m.pl.vel.x)<330 and not (G.m.pl.stun>0))
+func _foe_near()->bool:
+	"""적이 코앞이면 위 단추는 위로 치려는 것이다"""
+	return G.m.room.foes.get_children().any(func(q): return q is Foe and not q.dead and q.position.distance_to(G.m.pl.position)<240)
 func ok()->bool: return hit("use") or hit("jump") or hit("swing")
 func back()->bool: return hit("pause") or hit("dodge") or hit("thrust")
 func close()->void: cur=null; mapv=null; note_=null; titl=0.0
@@ -54,6 +58,7 @@ func say(who:String,s:String)->void:
 	dlg={w=who,l=lay(s,f,25,820),n=0.0,k=0.0,done=false,s=s}; var tot:=0; for q in dlg.l: tot+=q.length()
 	await frame(); var ty:=0
 	while true:
+		if skip: break
 		var dt:=get_process_delta_time(); dlg.k=min(1.0,dlg.k+dt*6); dlg.n+=dt*34
 		if int(dlg.n)/3!=ty and dlg.n<tot: ty=int(dlg.n)/3; Snd.play("type",.13,1.0 if who!="은하" and who!="이수" and who!="문해" else 1.25)
 		if dlg.n>=tot: dlg.done=true
@@ -63,17 +68,29 @@ func say(who:String,s:String)->void:
 			dlg.n=tot+1.0
 		await frame()
 	Snd.play("page",.25); dlg=null; shut=Engine.get_process_frames()
+func card(a:String,b:String,d:=2.6)->void:
+	"""검은 화면 한가운데 뜨는 장면 제목"""
+	if skip_test: said.append("자막|"+a+" "+b); return
+	card_=[a,b,d,d]
+	while card_!=null and card_[2]>0 and not skip:
+		if (ok() or tap) and card_[3]-card_[2]>.5: card_[2]=min(card_[2],.3)
+		await frame(); card_[2]-=get_process_delta_time()
+	card_=null
 func voice(who:String,s:String,d:=5.5)->void:
 	if skip_test: said.append(who+"|"+s)
 	voice_={w=who,l=lay(s,f,26,900),t=d,d=d}
-func toast(s:String)->void: toasts.append([s,3.2])
+func toast(s:String)->void:
+	toasts=toasts.filter(func(q): return q[0]!=s); toasts.append([s,3.2])
+	if toasts.size()>3: toasts.pop_front()
 func hint(s:String,d:=6.0)->void: hint_=[G.keys(s),d,d]
 func hint_once(k:String,s:String)->void:
 	if not hinted.has(k) or t-hinted[k]>25.0: hinted[k]=t; hint(s,5.0)
-func enter_room(d:Dictionary,old:String)->void: area=[d.name,G.REGION[d.region] if old!=d.region else "",4.2 if old!=d.region else 2.6,4.2 if old!=d.region else 2.6]
+func enter_room(d:Dictionary,old:String)->void:
+	# 지역 이름은 그 지역에 처음 들어갔을 때만 크게 뜬다
+	var big:bool=old!=d.region and not G.flag("been_"+d.region); G.set_flag("been_"+d.region); var l:=3.2 if big else 2.2; area=[d.name,G.REGION[d.region] if big else "",l,l]; goal_t=7.0
 func read(ti:String,s:String)->void:
 	if skip_test: said.append("글|"+s); return
-	note_={t=ti,l=lay(s,f,24,640),k=0.0}; Snd.play("page",.7); await frame(); await frame()
+	note_={t=ti,l=lay(s.replace(" / ","\n"),f,24,640),k=0.0}; Snd.play("page",.7); await frame(); await frame()
 	while true:
 		note_.k=min(1.0,note_.k+get_process_delta_time()*4)
 		if note_.k>=1.0 and (ok() or back() or tap or rtap): break
@@ -162,7 +179,7 @@ func controls()->void:
 func pause_menu()->void:
 	G.m.pause(true); var s:=0
 	while true:
-		s=await pick("잠시 멈춤",[{t="계속하기"},{t="지도"},{t="모은 글"},{t="몸의 변화"},{t="설정"},{t="마지막 등불로 돌아가기",d="가진 동전은 그대로다. 길이 막혔을 때 쓴다.",off=G.m.busy or (G.m.boss and G.m.boss.on)},{t="첫 화면으로",d="마지막으로 저장된 곳에서 이어진다."}],{sel=s})
+		s=await pick("잠시 멈춤",[{t="계속하기"},{t="지도"},{t="모은 글"},{t="몸의 변화"},{t="설정"},{t="마지막 등불로 돌아가기",d="가진 동전은 그대로다. 길이 막혔을 때 쓴다.",off=G.m.busy or (G.m.boss and G.m.boss.on)},{t="첫 화면으로",d="마지막으로 저장된 곳에서 이어진다."}],{sel=s,foot="할 일   "+G.goal()[2]})
 		match s:
 			-1,0: G.m.pause(false); return
 			1: await map()
@@ -172,7 +189,8 @@ func pause_menu()->void:
 			5: G.m.pause(false); G.m.slain={}; G.m.warp(G.s.room,null); return
 			6: G.save(); G.m.pause(false); await G.m.fade_to(1.0,.5); G.m.title(); return
 func body_()->void:
-	var it:=[]; for k in G.AB: it.append({t=G.AB_NAME[k],d=G.keys(G.AB_HELP[k]),p="변했다"} if G.has(k) else {t="아직 사람 그대로다",d="",off=true})
+	var it:=[]; for k in G.AB: if G.has(k): it.append({t=G.AB_NAME[k],d=G.keys(G.AB_HELP[k]),p="변했다"})
+	if it.size()<6: it.append({t="아직 사람인 곳  %d"%(6-it.size()) if it.size()>0 else "아직 사람 그대로다",d="",off=true})
 	while (await pick("몸의 변화",it,{sel=0}))>=0: pass
 func library()->void:
 	if G.s.notes.is_empty(): await read("모은 글","아직 주운 글이 없다."); return
@@ -201,7 +219,7 @@ func _mroom(id:String)->Texture2D:
 			else: var v:=g[cy*w+cx]; var v2:=g[min(cy+1,h-1)*w+cx]&15; im.set_pixel(x+1,y+1,plat if (v&15)==2 or v2==2 else wat if v&0x10 else fillc)
 	mtex[id]=ImageTexture.create_from_image(im); return mtex[id]
 func map()->void:
-	var r=G.m.room; var p:=Vector2(r.d.ox+G.m.pl.position.x/24,r.d.oy+G.m.pl.position.y/24); mapv={c=p,z=2.2,p=p,k=0.0}; Snd.play("page",.6); await frame(); await frame()
+	var r=G.m.room; var p:=Vector2(r.d.ox+G.m.pl.position.x/24,r.d.oy+G.m.pl.position.y/24); mapv={c=p,z=2.2,p=p,k=0.0,g=G.goal(),x=G.route(G.m.room.id,G.goal()[1])}; Snd.play("page",.6); await frame(); await frame()
 	while mapv!=null:
 		var dt:=get_process_delta_time(); mapv.k=min(1.0,mapv.k+dt*5); mapv.c+=Vector2(Input.get_axis("left","right"),Input.get_axis("up","down"))*dt*620/mapv.z
 		if hit("swing"): mapv.z=min(4.4,mapv.z*1.4)
@@ -212,11 +230,11 @@ func map()->void:
 			if mpos.x>W*.72: break
 			elif mpos.x>W*.5: mapv.z=max(.36,mapv.z/1.4)
 			elif mpos.x>W*.3: mapv.z=min(4.4,mapv.z*1.4)
-		if hit("map") or hit("pause") or hit("use") or hit("dodge") or rtap: break
+		if hit("map") or hit("pause") or hit("use") or hit("dodge") or hit("jump") or rtap: break
 		await frame()
 	mapv=null; shut=Engine.get_process_frames(); Snd.play("page",.4,.8)
 func _map()->void:
-	var k:float=mapv.k; cv.draw_rect(Rect2(0,0,W,H),Color(.012,.015,.027,.94*k)); var z:float=mapv.z; var c:Vector2=mapv.c; var cen:={}
+	var k:float=mapv.k; cv.draw_rect(Rect2(0,0,W,H),Color(.012,.015,.027,.94*k)); var z:float=mapv.z; var c:Vector2=mapv.c; var cen:={}; var nm:=[]; var here:String=G.m.room.id
 	for id in G.s.seen:
 		var r=G.rooms[id]; var R:=Rect2(W/2+(r.ox-c.x-2)*z,H/2+(r.oy-c.y-2)*z,(int(r.w+1)/2+2)*2*z,(int(r.h+1)/2+2)*2*z)
 		if not cen.has(r.region): cen[r.region]=[Vector2.ZERO,0]
@@ -226,11 +244,28 @@ func _map()->void:
 		if z>.8:
 			for e in r.ents:
 				if e.t in["save","station","shop"] and s[int(e.y)/8*bw+int(e.x)/10]=="1": _icon(e.t,Vector2(W/2+(r.ox+e.x+1-c.x)*z,H/2+(r.oy+e.y-2-c.y)*z),clamp(z*.42,.7,1.3))
-		if z>=2.0: tx(r.name,R.get_center().x,R.end.y-6*z,15,Color(PALE.r,PALE.g,PALE.b,.8*k),1)
-	if z<2.0: for g in cen: var q:Vector2=(cen[g][0]/cen[g][1]-c)*z+Vector2(W,H)/2; tx(G.REGION[g],q.x,q.y,26 if z>.6 else 22,Color(G.TINT[g],k),1,fb)
+		if z>=1.5: nm.append([id==here,r.name,R])
+		for i in r.ex.size():
+			var e=r.ex[i]; var to_:Vector2={L=Vector2(-1,0),R=Vector2(1,0),U=Vector2(0,-1),D=Vector2(0,1)}[e.dir]; var ec:=Vector2(e.rect[0]+e.rect[2]*.5,e.rect[1]+e.rect[3]*.5); var q:=Vector2(W/2+(r.ox+ec.x-c.x)*z,H/2+(r.oy+ec.y-c.y)*z)
+			if id==here and mapv.x!=null and int(mapv.x)==i: _way(q+to_*(8+3*sin(t*5)),to_,GOLD,9.0)
+			elif not G.s.seen.has(e.to) and s[clampi(int(ec.y)/8,0,int(ceil(r.h/8.0))-1)*bw+clampi(int(ec.x)/10,0,bw-1)]=="1": _way(q+to_*5,to_,PALE,6.0)      # 아직 안 가 본 문
+	nm.sort_custom(func(a,b): return a[0] and not b[0]); var used:=[]
+	for q in nm:
+		var sz:=17 if q[0] else 15; var nw:=f.get_string_size(q[1],0,-1,sz).x; var o:Vector2=q[2].get_center(); var nr:=Rect2(o.x-nw/2-4,o.y-14,nw+8,22)
+		if (nw>q[2].size.x*1.15 and not q[0]) or used.any(func(u): return u.intersects(nr)): continue
+		used.append(nr); tx(q[1],o.x,o.y+3,sz,Color(PALE,(1.0 if q[0] else .85)*k),1)
+	if z<1.5: for g in cen: var q:Vector2=(cen[g][0]/cen[g][1]-c)*z+Vector2(W,H)/2; tx(G.REGION[g],q.x,q.y,26 if z>.6 else 22,Color(G.TINT[g],k),1,fb)
 	if G.s.lost.has("room"): var r=G.rooms[G.s.lost.room]; var q:=Vector2(W/2+(r.ox+G.s.lost.x/24-c.x)*z,H/2+(r.oy+G.s.lost.y/24-c.y)*z); cv.draw_texture_rect(Room.glow_tex(),Rect2(q-Vector2(13,13),Vector2(26,26)),false,Color(.7,.84,1,.95))
 	var pp:Vector2=(mapv.p-c)*z+Vector2(W,H)/2; var b:=6+1.5*sin(t*5); cv.draw_circle(pp,b+3,INK); cv.draw_circle(pp,b,Color(1,1,1)); cv.draw_arc(pp,b+7,0,TAU,24,Color(1,1,1,.5),1.5,true)
-	cv.draw_rect(Rect2(0,0,W,58),Color(INK,.8)); tx("지도",40,40,28,PALE,0,fb); tx("지나온 방 %d / 151"%G.s.seen.size(),W-40,38,20,DIMC,2); cv.draw_rect(Rect2(0,H-44,W,44),Color(INK,.8)); for q in ([["끌어서 움직인다",.16],["크게",.40],["작게",.60],["닫기",.84]] if G.touch else [["움직이기  화살표, 끌기",.16],["크게  X",.40],["작게  C",.60],["닫기  Tab",.84]]): tx(q[0],W*q[1],H-16,18,DIMC if q[1]<.2 else PALE,1)
+	var gr=G.rooms[mapv.g[1]]; var gp:=Vector2(W/2+(gr.ox+gr.w*.5-c.x)*z,H/2+(gr.oy+gr.h*.5-c.y)*z); var gi:=Vector2(clampf(gp.x,40,W-40),clampf(gp.y,96,H-84)); cv.draw_arc(gi,12+2*sin(t*4),0,TAU,28,Color(GOLD,k),2.2,true); cv.draw_circle(gi,4,Color(GOLD,k))
+	if gi!=gp: _way(gi+(gp-gi).normalized()*24,(gp-gi).normalized(),GOLD,7.0)
+	cv.draw_rect(Rect2(0,58,W,34),Color(INK,.94)); tx("할 일   "+mapv.g[2],40,81,18,GOLD); tx("빈 화살표  안 가 본 문      금빛  할 일로 가는 문",W-40,81,16,DIMC,2)
+	cv.draw_rect(Rect2(0,0,W,58),Color(INK,.96)); tx("지도",40,40,28,PALE,0,fb); tx("지나온 방 %d / 151"%G.s.seen.size(),W-40,38,20,DIMC,2); cv.draw_rect(Rect2(0,H-44,W,44),Color(INK,.96)); for q in ([["끌어서 움직인다",.16],["크게",.40],["작게",.60],["닫기",.84]] if G.touch else [["움직이기  %s, 끌기"%("W A S D" if int(G.opt.keys)==1 else "화살표"),.16],["크게  "+G.KNAME.swing,.40],["작게  "+G.KNAME.thrust,.60],["닫기  Tab",.84]]): tx(q[0],W*q[1],H-16,18,DIMC if q[1]<.2 else PALE,1)
+func _way(p:Vector2,d:Vector2,c:Color,r:float)->void:
+	"""한쪽을 가리키는 작은 세모"""
+	var n:=Vector2(-d.y,d.x); var q:=PackedVector2Array([p+d*r,p-d*r*.5+n*r*.8,p-d*r*.5-n*r*.8]); cv.draw_circle(p,r+4,Color(INK,.7))
+	if c==GOLD: cv.draw_colored_polygon(q,c)
+	else: q.append(q[0]); cv.draw_polyline(q,c,1.6,true)
 func _icon(n:String,p:Vector2,s:float)->void:
 	cv.draw_circle(p,9*s,INK)
 	match n:
@@ -281,6 +316,15 @@ func _process(dt:float)->void:
 	if hint_: hint_[1]-=dt; if hint_[1]<=0: hint_=null
 	if area: area[2]-=dt; if area[2]<=0: area=null
 	if voice_: voice_.t-=dt; if voice_.t<=0: voice_=null
+	if skippable:
+		skt=max(0.0,skt-dt*.5); var dn:=Input.is_action_pressed("pause") or (G.touch and press); skh=skh+dt if dn else 0.0
+		if dn: skt=2.0
+		if skh>.8 and not skip: skip=true; skippable=false; Snd.play("page",.5)
+	else: skh=0.0
+	if play:
+		goal_t=max(0.0,goal_t-dt*float(hud>.9)); var g:=G.goal()
+		if goal_==null or goal_[0]!=g[0]: goal_t=7.0
+		goal_=g
 	pr=null
 	if play and not m.busy and cur==null and mapv==null and note_==null and dlg==null and not get_tree().paused and not m.pl.dead and not m.trans and Engine.get_process_frames()!=shut:
 		if not (m.boss and m.boss.on):
@@ -303,14 +347,20 @@ func _paint()->void:
 	if voice_: var a:float=clamp(min(voice_.t,(voice_.d-voice_.t)*2),0,1); for i in voice_.l.size(): tx(voice_.l[i],W/2,66+i*36,28,Color(1,.94,.86,a),1,fb)
 	if pr and hud>.3 and dlg==null and not (area and area[1]!="" and area[2]>.8): _prompt()
 	var y:=150.0
-	for q in toasts: var a:float=clamp(min(q[1]*2,(3.2-q[1])*4),0,1); tx(q[0],W/2,y,21,Color(GOLD,a),1); y+=32
-	if hint_ and dlg==null and cur==null: var a:float=clamp(min(hint_[1]*2,(hint_[2]-hint_[1])*4),0,1); var ls:=lay(hint_[0],f,20,860); for i in ls.size(): tx(ls[i],W/2,H-64+(i-ls.size()+1)*28,20,Color(PALE,a),1)
+	for q in toasts if cur==null else []: var a:float=clamp(min(q[1]*2,(3.2-q[1])*4),0,1); tx(q[0],W/2,y,21,Color(GOLD,a),1); y+=32
+	if hint_ and dlg==null and cur==null: var a:float=clamp(min(hint_[1]*2,(hint_[2]-hint_[1])*4),0,1); var ls:=lay(hint_[0],f,20,860); for i in ls.size(): tx(ls[i],W/2,H-(64 if boss==null else 112)+(i-ls.size()+1)*28,20,Color(PALE,a),1)
 	if date: _date()
 	if mapv: _map()
-	if cur: _menu()
+	if cur:
+		_menu(); y=44.0
+		for q in toasts: tx(q[0],W/2,y,21,Color(GOLD,clamp(q[1]*2,0,1)),1); y+=30
 	if note_: _note()
 	if dlg: _dlg()
 	if cred: _cred()
+	if card_: var a:float=clamp(min(card_[2]*2.2,(card_[3]-card_[2])*2.2),0,1); tx(card_[0],W/2,H*.47,40,Color(PALE,a),1,fb,false); tx(card_[1],W/2,H*.47+44,21,Color(DIMC,a),1,null,false)
+	if skippable and skt>0:
+		var a:=clampf(skt,0,1)*.8; tx("화면을 누르고 있으면 건너뛴다" if G.touch else "Esc를 누르고 있으면 건너뛴다",W-66,40,17,Color(DIMC,a),2); cv.draw_arc(Vector2(W-44,34),9,0,TAU,24,Color(DIMC,a*.4),2.0,true)
+		if skh>0: cv.draw_arc(Vector2(W-44,34),9,-PI/2,-PI/2+TAU*minf(1.0,skh/.8),24,GOLD,2.6,true)
 	if hurt_t>0: for i in 4: cv.draw_rect(Rect2(i*7,i*7,W-i*14,H-i*14),Color(.8,.05,.08,hurt_t*.16*(4-i)/4),false,16)
 func _hud()->void:
 	var a:=hud; var n:int=G.s.maxhp
@@ -320,11 +370,13 @@ func _hud()->void:
 			var u:=1.0+.06*sin(t*3+i); var fl:PackedVector2Array=[]; for j in 13: var g:=j/12.0*TAU; fl.append(p+Vector2(sin(g)*6.2*(1.0-.5*max(0.0,cos(g))),-cos(g)*8.4*u+1.5))
 			cv.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(24,24),Vector2(48,48)),false,Color(1,.7,.35,.33*a)); cv.draw_colored_polygon(fl,Color(1,.84,.56,a) if G.s.hp>1 else Color(1,.45,.38,a*(.65+.35*sin(t*7))))
 	cv.draw_texture_rect(G.tex("props/coin.webp"),Rect2(22,60,56,56),false,Color(1,1,1,a)); tx(str(int(round(coin_v))),76,96,23,Color(GOLD if coin_t>0 else PALE,a),0,fb)
+	if goal_ and boss==null and goal_t>0 and not (area and area[1]!=""):
+		var ga:=a*clampf(minf(goal_t,(7.0-goal_t)*2.0),0,1); tx(goal_[2],W-40,96 if G.touch else 50,19,Color(PALE,ga*.95),2); tx("할 일",W-40-f.get_string_size(goal_[2],0,-1,19).x-14,96 if G.touch else 50,16,Color(GOLD,ga),2)
 func _bossbar()->void:
 	var a:=hud; var w:=620.0; var x:=W/2-w/2; var y:=H-52.0; tx(boss[0],W/2,y-14,21,Color(PALE,a),1,fb); cv.draw_rect(Rect2(x-3,y-3,w+6,12),Color(INK,.85*a)); cv.draw_rect(Rect2(x,y,w*bossv,6),Color(1,1,1,.5*a)); cv.draw_rect(Rect2(x,y,w*boss[1],6),Color(.92,.36,.33,a) if not boss.size()>2 else Color(1,.86,.62,a)); cv.draw_line(Vector2(x-14,y+3),Vector2(x-3,y+3),Color(PALE,a),1.5); cv.draw_line(Vector2(x+w+3,y+3),Vector2(x+w+14,y+3),Color(PALE,a),1.5)
 func _area()->void:
 	var a:float=clamp(min(area[2],(area[3]-area[2])*1.6),0,1)
-	if area[1]!="": tx(area[1],W/2,H*.30,50,Color(PALE,a),1,fb); var l:=170*ease(clamp((area[3]-area[2])*1.2,0,1),.4); cv.draw_line(Vector2(W/2-l,H*.30+22),Vector2(W/2+l,H*.30+22),Color(PALE,a*.7),1.4,true); tx(area[0],W/2,H*.30+56,22,Color(PALE,a*.85),1)
+	if area[1]!="": tx(area[1],W/2,H*.30,36,Color(PALE,a),1,fb); var l:=170*ease(clamp((area[3]-area[2])*1.2,0,1),.4); cv.draw_line(Vector2(W/2-l,H*.30+22),Vector2(W/2+l,H*.30+22),Color(PALE,a*.7),1.4,true); tx(area[0],W/2,H*.30+50,20,Color(PALE,a*.85),1)
 	else: tx(area[0],W-44,H-40,22,Color(PALE,a*.85),2)
 func _prompt()->void:
 	var q:Vector2=G.m.get_viewport().get_canvas_transform()*pr[0]; q.x=clamp(q.x,120,W-120); q.y=clamp(q.y,90,H-60); var s:String=pr[1]; var w:=f.get_string_size(s,0,-1,19).x+34; cv.draw_rect(Rect2(q.x-w/2-10,q.y-22,w+20,32),Color(INK,.72)); cv.draw_rect(Rect2(q.x-w/2-4,q.y-17,22,22),Color(PALE,.9)); if G.touch: cv.draw_circle(Vector2(q.x-w/2+7,q.y-6),5,INK)

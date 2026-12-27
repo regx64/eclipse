@@ -24,7 +24,7 @@ func tex(p:String)->Texture2D:
 	if not _tex.has(p): _tex[p]=load("res://art/"+p)
 	return _tex[p]
 func fresh()->Dictionary:
-	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},time=0.0,deaths=0,notes=[],ver=2}
+	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},time=0.0,deaths=0,notes=[],ver=3}
 func has(a:String)->bool: return (int(s.ab)&AB[a])!=0
 func ab_count()->int:
 	var n:=0
@@ -32,6 +32,43 @@ func ab_count()->int:
 	return n
 func flag(f:String)->bool: return s.flags.has(f)
 func set_flag(f:String)->void: s.flags[f]=true
+## 지금 할 일: [끝났는지 보는 표시, 방, 글]. 앞에서부터 아직 안 끝난 첫 줄이 지금 할 일이다
+const GOALS:=[["crowbar","V15","마을 어귀의 덕순을 찾아간다"],["s4","V16","어귀 동쪽 길로 마을을 나선다"],["claw","L06","벽을 기어오를 방법을 찾는다. 등불 거리 위쪽의 장갑 가게"],["legs","F01","증기 공장으로 건너가 구두 공방을 살핀다"],
+	["eye","O01","천문대 꼭대기, 관측 돔의 장치를 맞춘다"],["back","R09","끊긴 철로의 등뼈 터널로 간다"],["beat_foreman","F23","공장장의 밸브를 잠가 증기를 멈춘다"],["arm","F29","공장 맨 아래, 거인의 팔을 찾는다"],
+	["beat_mother","A12","제단 가장 깊은 문 앞으로 내려간다"],["rescued","A12","문을 열고 은하를 데리고 나온다"],["truth","O01","은하와 함께 천문대 꼭대기로 올라간다"],["moonbound","O01","관측 돔의 장치를 움직여 달로 올라간다"],["ended","M01","제사가 끝날 때까지 버틴다"]]
+func goal()->Array:
+	for q in GOALS:
+		if AB.has(q[0]):
+			if not has(q[0]): return q
+		elif not flag(q[0]): return q
+	return GOALS[-1]
+func _open(g:String)->bool:
+	"""관문을 지금 지날 수 있나"""
+	match g:
+		"": return true
+		"inside": return flag("open_inside")
+		"fallplug": return flag("crowbar")
+		"engine": return flag("moonbound")
+		"back|lungs": return has("back") or has("lungs")
+		"claw+legs": return has("claw") and has("legs")
+		"eyeplug": return has("eye") and has("claw") and has("legs")
+		"armplug": return has("arm")
+		"armeyeplug": return has("arm") and has("eye")
+		"lungs+eye": return has("lungs") and has("eye")
+	return has(g)
+func route(from:String,to:String):
+	"""지금 몸으로 갈 수 있는 길에서, 이 방의 몇 번째 문으로 나가야 하나. 모르면 null"""
+	var pv:={from:-1}; var q:=[from]; var have:=int(s.ab)
+	while q.size():
+		var id:String=q.pop_front()
+		if id==to: return pv[id] if id!=from else null
+		for i in rooms[id].ex.size():
+			var e=rooms[id].ex[i]; var o=rooms[e.to]
+			if pv.has(e.to) or (int(o.ab)&have)!=int(o.ab) and e.to!=to or not _open(str(e.gate)): continue
+			if o.ex.any(func(x): return x.to==id and not _open(str(x.gate))): continue
+			if id=="L09" and e.to=="V16" and not has("claw"): continue
+			pv[e.to]=i if id==from else pv[id]; q.append(e.to)
+	return null
 func path(i:int)->String: return "user://save_%d.json"%i
 func save()->void:
 	var f:=FileAccess.open(path(slot),FileAccess.WRITE)
@@ -46,8 +83,8 @@ func load_slot(i:int)->bool:
 	slot=i; s=fresh(); s.merge(d,true); s.ab=int(s.ab); s.coins=int(s.coins); s.hp=int(s.hp); s.maxhp=int(s.maxhp); s.atk=int(s.atk); _upgrade(); return true
 func _upgrade()->void:
 	"""예전 판에서 저장한 게임: 땅 모양이 달라졌으니 그 방의 등불 앞에서 잇고, 떨어뜨린 동전은 돌려준다"""
-	if int(s.ver)>=2: return
-	s.ver=2; s.x=0.0; s.y=0.0; s.coins+=int(s.lost.get("coins",0)); s.lost={}
+	if int(s.ver)>=3: return
+	s.ver=3; s.x=0.0; s.y=0.0; s.coins+=int(s.lost.get("coins",0)); s.lost={}
 func erase(i:int)->void: DirAccess.remove_absolute(path(i))
 func save_opt()->void:
 	var f:=FileAccess.open("user://options.json",FileAccess.WRITE)
@@ -60,7 +97,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="0.4판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="0.5판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
 	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},

@@ -3,7 +3,7 @@ extends Node
 const Z:=1.2; const VW:=1280.0/Z; const VH:=720.0/Z
 var bgl:CanvasLayer; var bg:ColorRect; var world:Node2D; var cam:Camera2D; var room:Room; var pl:Player; var fx:Fx; var ui:Ui; var story:Story; var stage:Stage; var fade:ColorRect; var post:ColorRect; var eun:Follower; var motes:Node2D
 var busy:=false: set=_busy
-var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0
+var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0; var rest_t:=0.0; var ftw:Tween
 func _busy(v:bool)->void:
 	busy=v
 	if pl: pl.lock=v; pl.auto=0.0
@@ -27,7 +27,12 @@ func _ready()->void:
 func title()->void:
 	playing=false; busy=true; clear_room(); stage.clear(); get_tree().paused=false; Engine.time_scale=1.0; Snd.music("title"); ui.open_title(); fade_to(0.0,1.6)
 func fade_to(a:float,t:=.35,c:=Color(.008,.01,.018))->void:
-	fade.color=Color(c.r,c.g,c.b,fade.color.a); var tw:=create_tween(); tw.tween_property(fade,"color:a",a,t); await tw.finished
+	if ui and ui.skip: fade.color=Color(c.r,c.g,c.b,a); await get_tree().process_frame; return
+	fade.color=Color(c.r,c.g,c.b,fade.color.a); if ftw: ftw.kill()      # 겹치면 나중 것이 이긴다
+	var tw:=create_tween(); ftw=tw; tw.tween_property(fade,"color:a",a,t)
+	while tw.is_running():
+		if ui and ui.skip: tw.kill(); fade.color.a=a; break
+		await get_tree().process_frame
 func wait(t:float)->void: await get_tree().create_timer(t,true,false,false).timeout
 # ---- 새로 하기와 이어 하기
 func new_game(slot:int)->void:
@@ -59,6 +64,7 @@ func spawn_xy(id:String,e)->Vector2:
 func enter(id:String,e,at=null)->void:
 	"""방을 갈아 끼운다. e = 새 방에서 내가 나온 문"""
 	trans=true; var old:=""; if room: old=room.region
+	if G.flag("began"): G.save()      # 창을 그냥 닫아도 주운 것은 남는다
 	clear_room(); room=Room.new(); world.add_child(room); room.setup(id); pl=Player.new(); pl.room=room; world.add_child(pl); fx.clear()
 	pl.position=at if at!=null else spawn_xy(id,e); pl.safe=pl.position; pl.lock=busy; pl.rig.turn(1)
 	if e!=null:
@@ -97,7 +103,7 @@ func populate()->void:
 	if G.s.lost.has("room") and G.s.lost.room==room.id: var q:=Ent.make({t="lost",x=0,y=0},room,-1); q.position=Vector2(G.s.lost.x,G.s.lost.y); room.ents.add_child(q)
 	if G.flag("rescued") and not G.flag("moonbound"): eun=Follower.new(); eun.position=pl.position; world.add_child(eun); eun.setup(pl)
 func _foe(e,key:String)->void:
-	if slain.has(key): return
+	if slain.has(key) or not G.flag("crowbar"): return      # 빈손일 때는 적이 없다
 	var f=Foe.new(); f.key=key; f.setup(e.k,room.px(e.x,e.y),room); room.foes.add_child(f)
 func _bg()->void:
 	var m:ShaderMaterial=bg.material; var a:String=room.region; var b:String=room.mix if room.mix!="" else a
@@ -196,7 +202,10 @@ func rest(e:Ent)->void:
 func on_death()->void:
 	busy=true; G.s.deaths+=1
 	if G.s.coins>0: G.s.lost={room=room.id,x=pl.safe.x,y=pl.safe.y,coins=G.s.coins}; G.s.coins=0
-	G.save(); Snd.music("",1.2); await wait(1.5); await fade_to(1.0,.8); await wait(.4); slain={}; G.s.hp=G.s.maxhp; busy=false; await enter(G.s.room,null)
+	G.save(); Snd.music("",1.2); var me=pl; await wait(1.5); await fade_to(1.0,.8); await wait(.4)
+	if not playing or pl!=me: return      # 그 사이 첫 화면으로 나갔다
+	slain={}; G.s.hp=G.s.maxhp; busy=false; await enter(G.s.room,null)
+	if G.s.lost.has("coins") and G.s.lost.coins>0: ui.hint("동전 %d개를 떨어뜨렸다. 지도에 푸른빛으로 표시된 자리에서 되찾는다."%int(G.s.lost.coins),7.0)
 	pl.pose="kneel"; pl.pk=1.0; pl.lock=true; await wait(.9); if pl: pl.pose=""; pl.lock=busy
 ## 저장 등불로 돌아가기(막혔을 때), 기차 타기
 func warp(id:String,at)->void: busy=true; await fade_to(1.0,.5); busy=false; await enter(id,null,at)

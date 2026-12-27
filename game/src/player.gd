@@ -92,7 +92,9 @@ func _spike()->void:
 	if not dead: vel=Vector2.ZERO; stun=.35; inv=1.1; G.m.blink(func(): position=safe; vel=Vector2.ZERO; cling=0)
 # ---- 쇠지렛대
 func _attack(dt:float,fr:bool,ay:float)->void:
-	if not G.flag("crowbar") or hidden_bar: return
+	if not G.flag("crowbar") or hidden_bar:
+		if fr and not hidden_bar and Input.is_action_just_pressed("swing"): G.m.ui.hint_once("bare","빈손이다. 쓸 만한 것을 구해야 한다.")
+		return
 	if fr:
 		for a in ["swing","thrust"]: if Input.is_action_just_pressed(a): buf_a=a; buf_at=.2
 	if act=="" and buf_at>0 and fr and dash_t<=0 and cling==0:
@@ -120,7 +122,7 @@ func reach()->Rect2:
 		"up": return Rect2(position.x-44*b,position.y-138,88*b,84)
 	return Rect2(position.x+(-6 if face>0 else 6-90*b),position.y-82,90*b,82)
 func hurt(n:int,dir:float,raw:=false)->bool:
-	if dead or ((inv>0 or dinv>0) and not raw) or G.m.busy: return false
+	if dead or ((inv>0 or dinv>0) and not raw) or G.m.busy or G.m.trans: return false
 	G.s.hp-=n; inv=1.15; Snd.play("hurt",.8); G.m.stop(.09); G.m.shake(8); G.m.ui.hurt_t=1.0; G.m.fx.burst(mid(),10,Color(.06,.06,.09),200,"dot",.6); act=""; cling=0; dash_t=0
 	if not raw: stun=.20; vel=Vector2(dir*250,-230)
 	if G.s.hp<=0: G.s.hp=0; die()

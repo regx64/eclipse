@@ -180,7 +180,7 @@ def one(s):
     m=(LAB==IDX[s.id]+1); x0,y0,x1,y1=s.R['box']; c,_=cv2.findContours(np.pad(m[y0:y1,x0:x1],2).astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE); c=max(c,key=cv2.contourArea); c=cv2.approxPolyDP(c,1.6,True)[:,0]+np.array([x0-2,y0-2])
     ex=[dict(to=e['to'],dir=e['dir'],rect=[int(v) for v in e['rect']],spawn=[int(v) for v in e['spawn']],gate=e['gate'] or '') for e in s.ex]
     from build_world import NAMES
-    d=dict(id=s.id,name=NAMES[s.id],region=s.reg,ox=int(s.ox),oy=int(s.oy),w=int(s.W),h=int(s.H),g=base64.b64encode(zlib.compress(s.g.tobytes(),9)).decode(),wl=int(getattr(s,'wl',None) or 0),ex=ex,ents=s.ents,asc=s.asc,props=s.props,mix=(s.R['mix'] or {}).get('region',''),poly=[int(v) for v in c.ravel()])
+    d=dict(id=s.id,name=NAMES[s.id],region=s.reg,ab=int(s.ab),ox=int(s.ox),oy=int(s.oy),w=int(s.W),h=int(s.H),g=base64.b64encode(zlib.compress(s.g.tobytes(),9)).decode(),wl=int(getattr(s,'wl',None) or 0),ex=ex,ents=s.ents,asc=s.asc,props=s.props,mix=(s.R['mix'] or {}).get('region',''),poly=[int(v) for v in c.ravel()])
     return d
 def export(rs):
     from multiprocessing import Pool

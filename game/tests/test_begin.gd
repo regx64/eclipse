@@ -21,7 +21,9 @@ func _ready()->void:
 	while not m.playing and n<900: await key(KEY_ENTER); n+=1
 	ck(m.playing,"프롤로그가 끝난다"); var q:=0
 	while not (m.ui.dlg and m.ui.dlg.w=="성현") and q<80: await w(.1); q+=1
-	ck(m.ui.dlg!=null and m.ui.dlg.s.begins_with("어귀로 가자"),"어디로 갈지 말한다"); q=0
+	ck(m.ui.dlg!=null and m.ui.dlg.s.begins_with("은하가 없다"),"무슨 일이 났는지 말한다"); q=0
+	while not (m.ui.dlg and m.ui.dlg.s.begins_with("어귀로 가자")) and q<20: await key(KEY_ENTER); q+=1
+	ck(q<20,"어디로 갈지 말한다"); q=0
 	while (m.ui.dlg or m.busy) and q<20: await key(KEY_ENTER); q+=1
 	ck(not m.busy,"말이 끝나면 풀린다"); await moves("새로 하기")
 	var c:=[0]; m.busy=true; var f:=func(): await m.ui.read("가","나"); m.busy=false; c[0]+=1

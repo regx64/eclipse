@@ -12,8 +12,10 @@ func play(sec:String,part:int,hooks:={},from:=0,to:=999)->void:
 		if q.has("w"): await m.ui.say(q.w,q.t)
 		elif q.has("d") and not hooks.has(i): await w(.7)
 func w(t:float)->void:
-	if m.ui.skip_test: await get_tree().process_frame
-	else: await m.wait(t)
+	if m.ui.skip_test or m.ui.skip: await get_tree().process_frame
+	else:
+		var e:=0.0
+		while e<t and not m.ui.skip: await get_tree().process_frame; e+=get_process_delta_time()
 func snd(n:String,v:=1.0,p:=1.0)->void: Snd.play(n,v,p)
 func npc(k:String):
 	for e in m.room.ents.get_children(): if e is Ent and e.t=="npc" and e.e.k==k: return e
@@ -31,11 +33,12 @@ func begin()->void: m.busy=true; m.pl.vel.x=0
 func end()->void: m.busy=false; m.focus=null; m.czt=1.0
 # ---- 시작
 func prologue()->void:
-	Snd.music("",1.0); await m.stage.scene1(self); await m.stage.scene2(self); await m.fade_to(1.0,.6); m.stage.clear()
+	Snd.music("",1.0); m.ui.skippable=true; m.ui.skt=6.0; await m.stage.scene1(self); await m.stage.scene2(self); await m.fade_to(1.0,.6); m.stage.clear(); m.ui.skippable=false; m.ui.skip=false
 func on_start()->void:
-	if not G.flag("began"): G.set_flag("began"); begin(); await w(1.2); begin(); await m.ui.say("성현","어귀로 가자. 동쪽 끝에서 지붕을 타고 넘으면 골목이다."); end(); m.ui.hint("왼쪽 아래를 밀어 걷고, 오른쪽 단추로 뛰고 살핀다." if G.touch else "걷기  %s      뛰기  {jump}      대시  {dodge}      살피기  {use}"%("W A S D" if int(G.opt.keys)==1 else "화살표"),9.0)
+	if not G.flag("began"): G.set_flag("began"); begin(); await w(1.2); begin(); await m.ui.say("성현","은하가 없다. 문을 부수고 들어와 은하만 데려갔다."); await m.ui.say("성현","어귀로 가자. 동쪽 끝에서 지붕을 타고 넘으면 골목이다."); end(); m.ui.hint("왼쪽 아래를 밀어 걷고, 오른쪽 단추로 뛰고 살핀다." if G.touch else "걷기  %s      뛰기  {jump}      대시  {dodge}      살피기  {use}      지도  {map}"%("W A S D" if int(G.opt.keys)==1 else "화살표"),11.0)
 func on_room()->void:
 	var id:String=m.room.id
+	if id!="V01" and not G.flag("h_map"): G.set_flag("h_map"); m.ui.hint("갈 곳을 모르겠으면 지도({map})를 본다. 할 일과 나갈 문이 표시된다.",9.0)
 	if id=="V01" and G.flag("rescued"): pass
 	if id=="R01" and G.flag("rail") and not G.flag("sunim2"): _sunim_here()
 	if id=="L11" and G.flag("rescued"): _put_npc("sunim",m.room.d.ents.filter(func(e): return e.t=="station")[0],-90)
@@ -130,7 +133,9 @@ func puzzle_done(e:Ent)->void:
 # ---- 놓인 것들
 func use(e:Ent)->void:
 	match e.t:
-		"save": m.pl.pose="kneel"; m.pl.pk=0; m.busy=true; m.rest(e); await w(.75); m.pl.pose=""; m.busy=false
+		"save":
+			if m.ui.t<m.rest_t: return      # 위를 이어 눌러도 다시 앉지 않는다
+			m.rest_t=m.ui.t+3.0; m.pl.pose="kneel"; m.pl.pk=0; m.busy=true; m.rest(e); await w(.75); m.pl.pose=""; m.busy=false
 		"note": await _note(e)
 		"secret": await _secret(e)
 		"npc": await talk(e)
@@ -175,7 +180,7 @@ func goods()->Array:
 	return it
 func _secrets(g:String)->Array:
 	var o:=[]
-	for id in G.rooms: if G.rooms[id].region==g: for i in G.rooms[id].ents.size(): if G.rooms[id].ents[i].t=="secret" and not G.s.taken.has("%s#%d"%[id,i]): o.append([id,G.rooms[id].ents[i]])
+	for id in G.rooms: if G.rooms[id].region==g: for i in G.rooms[id].ents.size(): if G.rooms[id].ents[i].t=="secret" and G.rooms[id].ents[i].get("gate","")!="" and not G.s.taken.has("%s#%d"%[id,i]): o.append([id,G.rooms[id].ents[i]])
 	return o
 func buy(q:Dictionary)->void:
 	var S:Dictionary=G.s.shop; G.s.coins-=q.c; snd("coin"); S[q.k]=int(S.get(q.k,0))+1
@@ -186,6 +191,7 @@ func buy(q:Dictionary)->void:
 	if q.k.begins_with("sec_"):
 		var a:=[]; for x in _secrets(q.k.substr(4)): a.append("%s   %s"%[G.rooms[x[0]].name,{arm="금 간 벽 뒤",eye="보이지 않는 길 너머",water="물 밑"}.get(x[1].get("gate",""),"구석진 곳")])
 		await m.ui.read("도만의 쪽지","\n".join(a))
+	if q.k!="rumor" and not q.k.begins_with("sec_"): m.ui.toast("%s   %s"%[q.t,q.d.trim_suffix(".")])
 	G.save()
 func shop(e:Ent)->void:
 	begin(); await meet(e,96); var n:=G.ab_count(); var p:=-1
