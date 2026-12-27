@@ -6,6 +6,7 @@ var d:={}; var id:=""; var w:=0; var h:=0; var g:=PackedByteArray(); var fl:=Pac
 var edges:Node2D; var special:Node2D; var terr:Sprite2D; var sdfi:Image; var ents:Node2D; var foes:Node2D; var over:Node2D
 var open:={}; var chunks:={}; var crumbs:={}; var lights:=[]; var red:=0.0; var doors:=[]
 const LIGHT:={"save_lamp":[0,-106,190],"hanglamp":[0,62,170],"streetlamp":[24,-120,200],"stall":[0,-62,150],"shop":[0,-80,230],"station":[0,-76,260],"boiler":[0,-48,190],"candles":[0,-60,150],"ritetable":[0,-50,150],"cottage":[0,-70,170],"tenement":[-20,-120,190],"traincar":[22,-70,150],"signal":[12,-140,120],"desk":[44,-66,140],"window":[0,0,150],"redcrystal":[0,-40,130],"moonengine":[0,-226,150],"coalheap":[0,-14,80]}
+const TINT:={"village":Color(.20,.20,.42),"lantern":Color(.13,.22,.50),"factory":Color(.42,.20,.08),"rail":Color(.14,.30,.32),"water":Color(.05,.33,.30),"observatory":Color(.26,.16,.50),"altar":Color(.30,.27,.19),"moon":Color(.50,.07,.10)}
 func setup(i:String)->void:
 	id=i; d=G.rooms[i]; w=int(d.w); h=int(d.h); region=d.region; mix=d.mix
 	g=Marshalls.base64_to_raw(d.g).decompress(w*h,FileAccess.COMPRESSION_DEFLATE)
@@ -73,7 +74,7 @@ func _water()->void:
 		var q:=ColorRect.new(); q.size=Vector2(w,h)*S; q.z_index=11; var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/gas.gdshader"); m.set_shader_parameter("size",q.size); m.set_shader_parameter("mask",ImageTexture.create_from_image(im)); q.material=m; q.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(q)
 func _terrain()->void:
 	terr=Sprite2D.new(); terr.texture=ImageTexture.create_from_image(sdfi); terr.centered=false; terr.scale=Vector2(6,6); terr.z_index=12; terr.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/terrain.gdshader"); m.set_shader_parameter("sdf",terr.texture); m.set_shader_parameter("deep",G.tex("tiles/%s_deep.webp"%region)); m.set_shader_parameter("deep2",G.tex("tiles/%s_deep.webp"%(mix if mix!="" else region))); m.set_shader_parameter("size",Vector2(w,h)*S); m.set_shader_parameter("eye",float(G.has("eye"))); m.set_shader_parameter("red",red*.6); terr.material=m; add_child(terr); redraw()
+	var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/terrain.gdshader"); m.set_shader_parameter("sdf",terr.texture); m.set_shader_parameter("deep",G.tex("tiles/%s_deep.webp"%region)); m.set_shader_parameter("deep2",G.tex("tiles/%s_deep.webp"%(mix if mix!="" else region))); m.set_shader_parameter("tint",TINT.get(region,Color.WHITE)); m.set_shader_parameter("size",Vector2(w,h)*S); m.set_shader_parameter("eye",float(G.has("eye"))); m.set_shader_parameter("red",red*.6); terr.material=m; add_child(terr); redraw()
 ## 가장자리 돌을 다시 놓는다. 벽이 부서지거나 눈을 얻으면 다시 부른다.
 func redraw()->void:
 	if edges: edges.queue_free()

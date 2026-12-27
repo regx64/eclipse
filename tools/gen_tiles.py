@@ -13,10 +13,13 @@ def stone(k,reg,x,y,w,h,up=1):
         for _ in range(int(w/7)): xx=r.uniform(x+5,x+w-5); k.line([(xx,y+r.uniform(3,6)),(xx+u(2.4),y+5+r.uniform(2,8))],1.2,HI,r.uniform(.12,.42),1,0,0)
         if r.rand()<.3 and w>30: xx=r.uniform(x+8,x+w-8); k.line([(xx,y-1),(xx+2,y+4),(xx-1,y+8),(xx+2,y+h)],2.2,K,.9,.9,.2)
         if up and reg=='village':
-            for _ in range(int(w/3.4)): xx=r.uniform(x+1,x+w-1); g=r.uniform(4,15); d=u(6); k.line(spline([(xx,y+2),(xx+d*.3,y-g*.6),(xx+d,y-g)],n=4),2.2,K,1,1,0,0); r.rand()<.4 and k.line(spline([(xx,y),(xx+d*.3,y-g*.6),(xx+d,y-g)],n=4),1,HI,.55,.8,0,0)
-        if up and reg=='lantern' and r.rand()<.4: [k.line(spline([(x+w-1,y+2),(x+w-1+u(2),y-5),(x+w-1+u(6),y-r.uniform(6,13))],n=4),2.2,K,1,1,0,0) for _ in range(3)]
+            m=mix(AIR,HAZE,.42); q=[(x+2,y+4)]+[(a,y-1.6+u(1.1)) for a in np.linspace(x+4,x+w-4,max(3,int(w/9)))]+[(x+w-2,y+4)]; k.fill(spline(q+[(x+w*.5,y+5.5)],True,6),m); k.line(spline(q[1:-1]),1.8,mix(HAZE,HI,.7),.9,.3,.3)   # 이끼
+            if r.rand()<.34:
+                xx=r.uniform(x+7,x+w-7)
+                for a,g in((-6.5,4.6),(6.5,4.6),(0,7)): q=ell(xx+a,y-g*.42,3.9,g*.62,18); k.fill(q,mix(AIR,HAZE,.62)); k.outline(q,1.5,K); k.line(ell(xx+a,y-g*.42,2.7,g*.44,9,np.pi*1.15,np.pi*1.8),1.2,mix(HAZE,HI,.6),.9)   # 둥근 풀포기
+        if up and reg=='lantern' and r.rand()<.4: k.fill(ell(x+w-1,y+1,3.4,2.4,12),mix(AIR,HAZE,.5))
         if up and reg=='water':
-            for _ in range(int(w/5)): xx=r.uniform(x+2,x+w-2); L=r.uniform(5,17); k.line(spline([(xx,y),(xx+u(2),y+L*.6),(xx+u(2),y+L)],n=4),3,mix(HAZE,HI,.25),.75,1,0,0)
+            for _ in range(int(w/22)): xx=r.uniform(x+4,x+w-4); L=r.uniform(5,10); k.line(spline([(xx,y),(xx+u(2),y+L*.6),(xx+u(2),y+L)],n=4),3,mix(HAZE,HI,.25),.75,1,0,0)
             for _ in range(2): xx=r.uniform(x+4,x+w-4); k.fill(ell(xx,y-1.5,3.4,2.6,14),K); k.line(ell(xx,y-1.5,2.4,1.8,10,np.pi,1.8*np.pi),1,HI,.8)
     elif reg=='factory':
         q=[(x+.8,y),(x+w-.8,y),(x+w-.8,y+h),(x+.8,y+h)]; body(k,q,y,y+h,t,b); k.line([(x+2,y+1),(x+w-2,y+1)],2.8,HI,.95,.7,.7); k.line([(x+3,y+h*.42),(x+w-3,y+h*.42)],1.4,HI,.3,.8,.8); k.line([(x+2,y+2),(x+2,y+h-1)],1.6,HI,.5)
@@ -28,7 +31,7 @@ def stone(k,reg,x,y,w,h,up=1):
         for v in(.35,.55,.75): k.line(spline([(x+4,y+h*v),(x+w*.5,y+h*v+u(1.6)),(x+w-4,y+h*v)]),1.2,HI,r.uniform(.12,.4),.5,.2)   # 나무결
         for xx in(x+6,x+w-6): k.fill(ell(xx,y+7,2,2,10),K); k.line(ell(xx,y+7,2.2,2.2,10,np.pi,1.7*np.pi),1,HI,.7)
         if up:
-            for _ in range(int(w/6)): xx=r.uniform(x+3,x+w-3); s=r.uniform(2,4.4); g=[(xx+s*np.cos(a)*1.3,y-1.4+s*.8*np.sin(a)) for a in np.linspace(0,6.28,6,endpoint=False)+r.rand()]; k.fill(g,mix(b,K,.4)); k.line(ell(xx,y-1.6,s*1.1,s*.8,8,np.pi*1.1,np.pi*1.8),1.1,HI,.7)
+            for _ in range(int(w/20)): xx=r.uniform(x+3,x+w-3); s=r.uniform(2,3.4); g=[(xx+s*np.cos(a)*1.3,y-1.4+s*.8*np.sin(a)) for a in np.linspace(0,6.28,6,endpoint=False)+r.rand()]; k.fill(g,mix(b,K,.4)); k.line(ell(xx,y-1.6,s*1.1,s*.8,8,np.pi*1.1,np.pi*1.8),1.1,HI,.7)
     elif reg=='observatory':
         q=[(x+.8,y),(x+w-.8,y),(x+w-.8,y+h),(x+.8,y+h)]; body(k,q,y,y+h,mix(AIR,HAZE,.7),b); k.line([(x+2,y+1),(x+w-2,y+1)],2.6,HI,.95,.8,.8); k.line([(x+2,y+h-3.4),(x+w-2,y+h-3.4)],1.6,AMB,.75,.8,.8); m=x+w/2; s=min(5,w*.16)
         k.outline([(m-s*1.6,y+h*.46),(m,y+h*.46-s),(m+s*1.6,y+h*.46),(m,y+h*.46+s)],1.4,AMB,.8); w>30 and [k.line(spline([(m+d*s*2,y+h*.46),(m+d*w*.3,y+h*.36),(m+d*w*.42,y+h*.52)]),1.3,HI,.5) for d in(-1,1)]
@@ -45,19 +48,17 @@ def stone(k,reg,x,y,w,h,up=1):
         n=max(3,int(w/7)); xs=np.linspace(x,x+w,n); top=[(a,y+(0 if i in(0,n-1) else u(2.2)-.6)) for i,a in enumerate(xs)]; bot=[(a+u(2),y+h+u(3)) for a in xs[::-1]]; q=np.array(top+bot); body(k,q,y,y+h,mix(AIR,HAZE,.8),b); k.line(top,2.6,HI,.9,1,1,.3)
         for i in range(1,n-1): k.line([top[i],((top[i][0]+x+w/2)/2,y+h*.6)],1.3,HI,.4,.9,0)
         if up:
-            for _ in range(int(w/12)+(r.rand()<.4)): xx=r.uniform(x+4,x+w-4); g=r.uniform(5,14); d=u(5); k.fill([(xx-2.8,y+1),(xx+d,y-g),(xx+2.8,y+1)],mix(b,HAZE,.5)); k.line([(xx-2,y),(xx+d,y-g)],1.2,HI,.9,.8,0)
+            for _ in range(int(r.rand()<w/90)): xx=r.uniform(x+5,x+w-5); k.fill(ell(xx,y+1,5,3.6,14),mix(b,HAZE,.5)); k.line(ell(xx,y+1,4,3,10,np.pi*1.1,np.pi*1.9),1.2,HI,.8)
 def under(k,reg,x,y,w):
-    """천장 아래로 늘어지는 것"""
-    r=k.r; n=max(1,int(w/9))
-    for i in range(n):
-        xx=x+(i+r.uniform(.2,.8))*w/n; L=r.uniform(6,20) if r.rand()<.8 else r.uniform(20,40)
-        if reg in('village','lantern'): k.line(spline([(xx,y-3),(xx+r.uniform(-3,3),y+L*.5),(xx+r.uniform(-4,4),y+L)],n=5),4.4 if reg=='village' else 6,K,1,1,0,.1); k.line(spline([(xx-1,y),(xx-1+r.uniform(-2,2),y+L*.5)],n=5),1.1,HI,.35,1,0)
-        elif reg=='factory': i%2 or (k.fill([(xx-3.6,y-2),(xx+3.6,y-2),(xx+3.6,y+5),(xx+2,y+7),(xx-2,y+7),(xx-3.6,y+5)],K),k.line([(xx-3,y+1),(xx-3,y+5)],1.2,HI,.5),L>20 and k.line([(xx,y+6),(xx,y+L)],1.6,HI,.25,.6,0))
-        elif reg=='rail': k.fill([(xx-2.6,y-2),(xx+2.6,y-2),(xx+.4,y+L)],mix(AIR,HAZE,.35)); k.line([(xx-1.6,y),(xx,y+L*.9)],1.2,HI,.7,1,0)
-        elif reg=='water': stalac(k,xx,y-1,r.uniform(9,15),L*1.1,dict(f=mix(AIR,K,.4),f2=mix(AIR,HAZE,.3),l=HI,a=.55))
-        elif reg=='observatory': k.fill(ell(xx,y+1,w/n*.5,5,14,0,np.pi),mix(AIR,HAZE,.2)); k.line(ell(xx,y+1,w/n*.44,4.4,12,0,np.pi),1.4,HI,.7); k.fill(ell(xx,y+7,1.6,1.6,8),AMB,.8)
-        elif reg=='altar': k.line(spline([(xx,y-3),(xx,y+L*.5)],n=5),6,mix(AIR,HAZE,.35),1,1,.55,.1); k.line([(xx-1.4,y),(xx-1.2,y+L*.45)],1.2,HI,.6)
-        else: root_(k,xx,y-3,L*1.4,np.pi/2,5,dict(f=mix(AIR,K,.4),l=HI,a=.7),2)
+    """천장 아래의 마감. 눈길을 끌지 않게 짧고 둥글게, 드문드문"""
+    r=k.r; c=mix(AIR,HAZE,.22)
+    if reg=='observatory':
+        n=max(1,int(w/24)); [k.line(ell(x+(i+.5)*w/n,y+1,w/n*.42,3.6,12,0,np.pi),1.4,HI,.45) for i in range(n)]; return
+    if reg=='factory':
+        for xx in np.arange(x+12,x+w,36): k.fill([(xx-3.4,y-2),(xx+3.4,y-2),(xx+3.4,y+3),(xx-3.4,y+3)],K); k.line([(xx-2.8,y+2.4),(xx+2.8,y+2.4)],1.1,HI,.4)
+        return
+    if r.rand()<w/170:
+        xx=r.uniform(x+w*.2,x+w*.8); L=r.uniform(7,13) if reg=='water' else r.uniform(4,8); b=r.uniform(5,9); q=spline([(xx-b,y-3),(xx-b*.45,y+L*.55),(xx,y+L),(xx+b*.45,y+L*.55),(xx+b,y-3)]); k.fill(q,c); k.line(q[2:-2],1.1,HI,.35,.6,.6)
 def under_rows(k,x,y,w,h):   # 돌 밑의 희미한 줄
     pass
 def piece(reg,kind,n,v):
@@ -93,10 +94,8 @@ def piece(reg,kind,n,v):
         return f,Z*3,60
     if kind=='spike':
         def f(k):
-            for i in range(3):
-                x=4+i*8+k.r.uniform(-1.5,1.5); h=k.r.uniform(17,30); d=k.r.uniform(-4,4); c=mix(AIR,HAZE,.25)
-                if reg in('factory','rail'): k.fill([(x-3.4,40),(x+d*.2,40-h),(x+3.4,40)],c); k.outline([(x-3.4,40),(x+d*.2,40-h),(x+3.4,40)],1.6,K); k.line([(x-2,39),(x+d*.2,41-h)],1.4,HI,.95,.9,0)
-                else: q=spline([(x-4,40),(x-1.8+d*.3,40-h*.5),(x+d,40-h),(x+1.8+d*.4,40-h*.45),(x+4,40)],n=6); k.fill(q,c); k.outline(q,1.6,K); k.line(q[:13],1.4,HI,.95,.8,0); reg in('village','lantern','water') and leaf(k,x+d*.4,40-h*.4,-.5 if d<0 else np.pi+.5,6,K,HI)
+            for x,h,b in((18.5,k.r.uniform(19,24),5.4),(7.5,k.r.uniform(29,36),7)):
+                d=k.r.uniform(-2,2); q=[(x-b,41),(x-b*.42+d*.5,41-h*.55),(x+d,41-h),(x+b*.42+d*.5,41-h*.55),(x+b,41)]; q=q if reg in('factory','rail') else spline(q,n=6); k.fill(q,'',1,sh=k.grad((0,41-h),(0,41),[('fff4ea',1),('c9a6a0',1),('6a1f2a',1)],[0,.45,1])); k.outline(q,2.4,K); k.line([(x-b*.62,37),(x+d-.8,43-h)],1.5,'ffffff',.9,.6,0)
             k.fill(ell(12,41,13,4),K)
         return f,Z,44
     if kind=='slick':

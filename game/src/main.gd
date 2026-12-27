@@ -1,9 +1,9 @@
 extends Node
 ## 주 화면: 배경, 방 갈아 끼우기, 카메라, 죽음과 저장
 const Z:=1.2; const VW:=1280.0/Z; const VH:=720.0/Z
-var bgl:CanvasLayer; var bg:ColorRect; var world:Node2D; var cam:Camera2D; var room:Room; var pl:Player; var fx:Fx; var ui:Ui; var story:Story; var stage:Stage; var fgl:Node2D; var fade:ColorRect; var post:ColorRect; var eun:Follower; var motes:Node2D
+var bgl:CanvasLayer; var bg:ColorRect; var world:Node2D; var cam:Camera2D; var room:Room; var pl:Player; var fx:Fx; var ui:Ui; var story:Story; var stage:Stage; var fade:ColorRect; var post:ColorRect; var eun:Follower; var motes:Node2D
 var busy:=false: set=_busy
-var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var fg:=[]; var mt:=[]; var white:=0.0
+var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0
 func _busy(v:bool)->void:
 	busy=v
 	if pl: pl.lock=v; pl.auto=0.0
@@ -11,7 +11,7 @@ func _ready()->void:
 	G.m=self; process_mode=Node.PROCESS_MODE_ALWAYS
 	bgl=CanvasLayer.new(); bgl.layer=-10; add_child(bgl); bg=ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter=Control.MOUSE_FILTER_IGNORE; var m:=ShaderMaterial.new(); m.shader=preload("res://shaders/bg.gdshader"); m.set_shader_parameter("roots",G.tex("bg/roots.webp")); bg.material=m; bgl.add_child(bg)
 	world=Node2D.new(); world.process_mode=Node.PROCESS_MODE_PAUSABLE; add_child(world); fx=Fx.new(); world.add_child(fx); cam=Camera2D.new(); cam.zoom=Vector2(Z,Z); cam.process_mode=Node.PROCESS_MODE_ALWAYS; add_child(cam); cam.make_current()
-	var fl:=CanvasLayer.new(); fl.layer=5; add_child(fl); fgl=Node2D.new(); fl.add_child(fgl); fgl.draw.connect(_draw_fg); motes=Node2D.new(); fl.add_child(motes); motes.draw.connect(_draw_motes); var am:=CanvasItemMaterial.new(); am.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD; motes.material=am
+	var fl:=CanvasLayer.new(); fl.layer=5; add_child(fl); motes=Node2D.new(); fl.add_child(motes); motes.draw.connect(_draw_motes); var am:=CanvasItemMaterial.new(); am.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD; motes.material=am
 	for i in 34: mt.append([Vector2(randf()*1400,randf()*800),randf_range(.4,1.0),randf()*TAU])
 	var pp:=CanvasLayer.new(); pp.layer=8; add_child(pp); post=ColorRect.new(); post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter=Control.MOUSE_FILTER_IGNORE; var pm:=ShaderMaterial.new(); pm.shader=preload("res://shaders/post.gdshader"); post.material=pm; pp.add_child(post)
 	stage=Stage.new(); add_child(stage)
@@ -102,9 +102,7 @@ func _foe(e,key:String)->void:
 func _bg()->void:
 	var m:ShaderMaterial=bg.material; var a:String=room.region; var b:String=room.mix if room.mix!="" else a
 	for l in ["sky","far","mid","arc","near"]: m.set_shader_parameter(l,G.tex("bg/%s_%s.webp"%[a,l])); m.set_shader_parameter(l+"2",G.tex("bg/%s_%s.webp"%[b,l]))
-	m.set_shader_parameter("red",room.red); m.set_shader_parameter("dim",1.0); mixv=_mix_at(pl.position); fg=[]
-	for x in range(0,int(room.w*24*1.7/520.0)+1):
-		if G.hash2(x,room.w)%5<3: var i:=G.hash2(x+7,room.h)%3; var g:=a if room.mix=="" or G.hash2(x,3)%2 else b; fg.append([x*520.0+G.hash2(x,9)%260,i,G.tex("fg/%s_%d.webp"%[g,i]),1.0+float(G.hash2(x,5)%60)/100.0,G.hash2(x,11)%2])
+	m.set_shader_parameter("red",room.red); m.set_shader_parameter("dim",1.0); mixv=_mix_at(pl.position)
 func _mix_at(p:Vector2)->float:
 	if room.mix=="": return 0.0
 	var s:=0.0
@@ -117,16 +115,7 @@ func _process(dt:float)->void:
 		G.s.time+=dt; _cam(dt); mixv=lerp(mixv,_mix_at(cpos),min(1.0,dt*1.4))
 		var m:ShaderMaterial=bg.material; m.set_shader_parameter("mixv",mixv); m.set_shader_parameter("cam",(cam.position-Vector2(VW,VH)/2)*1.0)
 		for q in mt: q[0]+=Vector2(sin(q[2]+Time.get_ticks_msec()*.0004)*8,-10*q[1])*dt; if q[0].y<-20: q[0].y=760; q[0].x=randf()*1400
-	fgl.queue_redraw(); motes.queue_redraw()
-func _draw_fg()->void:
-	if room==null or stage.visible: return
-	var c:=cam.get_screen_center_position()-Vector2(VW,VH)/2; var bx:=c.x*1.62; var top:=c.y; var bot=room.h*24.0-c.y-VH
-	for q in fg:
-		var t:Texture2D=q[2]; var z:float=q[3]; var x:float=q[0]-bx; var sz:=t.get_size()*z*1.25
-		if x<-700 or x>1500: continue
-		# 화면의 위아래 끝에 걸치게 두고 세로로는 조금만 움직인다
-		var y:float=(720-sz.y*.62+clamp(-c.y*.10,-0,0)+fposmod(-c.y*.35+q[0],90.0)) if q[1]<2 else -sz.y*.30-fposmod(c.y*.35+q[0],90.0)
-		fgl.draw_texture_rect(t,Rect2(x,y,sz.x*(-1 if q[4] else 1),sz.y),false,Color(1,1,1,.86))
+	motes.queue_redraw()
 func _draw_motes()->void:
 	if room==null or stage.visible: return
 	var c:=cam.get_screen_center_position(); var col:Color=G.TINT[room.region] if room.red<.8 else Color(1,.4,.36)

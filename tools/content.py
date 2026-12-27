@@ -138,7 +138,7 @@ def fill(s):
             if r.rand()<.62 and sm['floor']:
                 n=sm['floor'][r.randint(len(sm['floor']))]; w,h=PROPS[n]['w']/24,PROPS[n]['h']/24
                 if x+w/2<b+.6 and x-w/2>a-.6 and clear(int(x-w/2),int(y+1-h),int(x+w/2)+1,y+1) and free(x-w/2,x+w/2,y) and all(abs(x-p)>w/2+1.5 or abs(y-q)>5 for p,q in keep): s.props.append([n,round(float(x),2),int(y+1),int(r.randint(2)),0]); occ.append((x-w/2,x+w/2,y))
-            x+=r.randint(6,14)
+            x+=r.randint(14,32)
     for y in range(3,s.H-8):
         ok=(g[y-1]==SOLID)&(g[y:y+7]==AIR).all(0)&s.M[y]; d=np.diff(np.r_[0,ok.astype(int),0])
         for a,b in zip(np.where(d==1)[0],np.where(d==-1)[0]):
@@ -146,10 +146,10 @@ def fill(s):
             while x<b-1 and sm['ceil']:
                 n=sm['ceil'][r.randint(len(sm['ceil']))]; w,h=PROPS[n]['w']/24,PROPS[n]['h']/24
                 if x-w/2>=a-1 and x+w/2<=b+1 and clear(int(x-w/2),y,int(x+w/2)+1,int(y+h)): s.props.append([n,round(float(x),2),int(y),int(r.randint(2)),2])
-                x+=r.randint(10,22)
+                x+=r.randint(28,64)
     if sm['wall']:
         ys,xs=np.where(s.M&(g==AIR))
-        for _ in range(s.R['area']//700):
+        for _ in range(s.R['area']//1500):
             i=r.randint(len(xs)); n=sm['wall'][r.randint(len(sm['wall']))]; w,h=PROPS[n]['w']/48,PROPS[n]['h']/48; x,y=xs[i],ys[i]
             if clear(int(x-w-1),int(y-h-1),int(x+w+1),int(y+h+1)) and free(x-w,x+w,y): s.props.append([n,float(x),float(y),0,3])
     s.reachmap=o; return s
