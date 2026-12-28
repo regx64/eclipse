@@ -24,7 +24,24 @@ func tex(p:String)->Texture2D:
 	if not _tex.has(p): _tex[p]=load("res://art/"+p)
 	return _tex[p]
 func fresh()->Dictionary:
-	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},em=0,time=0.0,deaths=0,notes=[],ver=5}
+	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},em=0,charms=[],worn=[],knots=3,glass=0,time=0.0,deaths=0,notes=[],ver=5}
+## 부적: [이름, 매듭 칸, 하는 일, 뒷이야기]
+const CHARM:={
+wick=["마른 심지",1,"적을 때릴 때 불씨가 더 많이 모인다.","등불 가게 뒤란에 묶음으로 버려져 있던 것."],
+shell=["조개껍데기",2,"맞은 뒤 다시 맞지 않는 시간이 길어진다.","귀에 대면 물이 들어오던 날의 소리가 난다."],
+wrist=["손목 끈",3,"휘두르기와 찌르기가 빨라진다.","공장 아이들이 졸지 않으려고 감던 끈."],
+sulfur=["유황 가루",2,"던진 불씨가 훨씬 세게 탄다.","성냥 공장 바닥을 쓸어 모으면 한 줌이 나온다."],
+lead=["납 추",2,"쇠지렛대가 무거워져 한 대가 세진다.","저울을 속이던 추. 속은 쪽이 가지고 있었다."],
+shade=["그림자 끈",2,"대시를 더 자주 쓰고, 지나가는 동안 맞지 않는 시간이 길어진다.","차장이 표를 검사하지 않던 한 사람의 신발 끈."],
+quilt=["누비 조각",2,"몸을 데우는 시간이 크게 짧아진다.","덮고 자던 이불에서 가장 따뜻하던 자리."],
+glasses=["금 간 안경",2,"체력이 한 칸만 남으면 공격이 크게 세진다.","끝까지 도면을 보던 사람의 것."],
+ash=["재 한 줌",1,"맞으면 불씨가 모인다.","제단에서 식은 것. 아직 미지근하다."],
+pole=["긴 자루",2,"쇠지렛대가 더 멀리 닿는다.","도만이 천막 기둥을 깎아 만들었다."],
+spring=["용수철",1,"내려찍고 튀는 높이가 높아진다.","장난감 상자에서 나온 것. 인형은 없었다."],
+purse=["속주머니",1,"쓰러져도 가진 동전의 절반은 몸에 남는다.","도만이 자기 외투에서 뜯어 판다."]}
+func on(k:String)->bool: return s.worn.has(k)
+func knots_used()->int: return s.worn.reduce(func(n,k): return n+int(CHARM[k][1]),0)
+func emax()->int: return 99+33*int(int(s.glass)/4)      # 유리 조각 넷마다 불씨를 한 번 더 담는다
 func has(a:String)->bool: return (int(s.ab)&AB[a])!=0
 func ab_count()->int:
 	var n:=0
@@ -80,7 +97,7 @@ func peek(i:int):
 func load_slot(i:int)->bool:
 	var d=peek(i)
 	if d==null: return false
-	slot=i; s=fresh(); s.merge(d,true); s.ab=int(s.ab); s.coins=int(s.coins); s.hp=int(s.hp); s.maxhp=int(s.maxhp); s.atk=int(s.atk); s.em=int(s.em); _upgrade(); return true
+	slot=i; s=fresh(); s.merge(d,true); s.ab=int(s.ab); s.coins=int(s.coins); s.hp=int(s.hp); s.maxhp=int(s.maxhp); s.atk=int(s.atk); s.em=int(s.em); s.knots=int(s.knots); s.glass=int(s.glass); _upgrade(); return true
 func _upgrade()->void:
 	"""예전 판에서 저장한 게임: 땅 모양이 달라졌으니 그 방의 등불 앞에서 잇고, 떨어뜨린 동전은 돌려준다"""
 	if int(s.ver)>=5: return
@@ -97,7 +114,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="0.8판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="0.9판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
 	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],heal=[KEY_S,KEY_D,KEY_Q],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},

@@ -200,11 +200,11 @@ func _seen()->void:
 	if ch: G.s.seen[room.id]=s; ui.map_dirty[room.id]=1
 # ---- 저장과 죽음
 func rest(e:Ent)->void:
-	G.s.room=room.id; G.s.x=e.position.x; G.s.y=e.position.y; pl.heal(99); slain={}; Snd.play("save"); e.spr.texture=G.tex("props/save_lamp.webp"); create_tween().tween_property(e.gl,"modulate:a",.5,.6); fx.ring(e.position-Vector2(0,100),130,Color(1,.8,.5),.7); fx.burst(e.position-Vector2(0,100),22,Color(1,.8,.5),130,"motes",1.4,30); G.save(); ui.toast("여기까지 기록했다")
+	G.s.room=room.id; G.s.x=e.position.x; G.s.y=e.position.y; pl.heal(99); slain={}; Snd.play("save"); e.spr.texture=G.tex("props/save_lamp.webp"); create_tween().tween_property(e.gl,"modulate:a",.5,.6); fx.ring(e.position-Vector2(0,100),130,Color(1,.8,.5),.7); fx.burst(e.position-Vector2(0,100),22,Color(1,.8,.5),130,"motes",1.4,30); G.save(); ui.toast("여기까지 기록했다"); if not G.s.charms.is_empty() and not G.flag("h_charm"): G.set_flag("h_charm"); ui.hint("등불 곁에서 {pause}를 누르고 부적을 고르면 갈아 낄 수 있다.",8.0)
 	for f in room.foes.get_children(): if f is Foe and f.dead: f.queue_free()
 func on_death()->void:
 	busy=true; G.s.deaths+=1
-	if G.s.coins>0: G.s.lost={room=room.id,x=pl.safe.x,y=pl.safe.y,coins=G.s.coins}; G.s.coins=0
+	if G.s.coins>0: var keep:int=int(G.s.coins)/2 if G.on("purse") else 0; G.s.lost={room=room.id,x=pl.safe.x,y=pl.safe.y,coins=G.s.coins-keep}; G.s.coins=keep
 	G.s.em=0; G.save(); Snd.music("",1.2); var me=pl; await wait(1.5); await fade_to(1.0,.8); await wait(.4)
 	if not playing or pl!=me: return      # 그 사이 첫 화면으로 나갔다
 	slain={}; G.s.hp=G.s.maxhp; busy=false; await enter(G.s.room,null)

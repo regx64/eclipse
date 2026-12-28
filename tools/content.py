@@ -16,6 +16,11 @@ NOTE=dict(L01='clue_calendar',V08='clue_diary',W09='clue_statement',R13='clue_ta
 SECRET=dict(V02=('arm','hp'),V05=('eye','coin'),V09=('arm','coin'),V13=('eye','hp'),L03=('arm','coin'),L10=('arm','hp'),L12=('eye','coin'),L16=('arm','atk'),L20=('eye','hp'),L24=('arm','coin'),L25=('eye','coin'),
  F02=('arm','coin'),F08=('eye','hp'),F12=('arm','coin'),F16=('arm','atk'),F19=('eye','coin'),F22=('arm','hp'),F26=('eye','coin'),R02=('arm','coin'),R05=('eye','coin'),R11=('arm','hp'),R17=('eye','coin'),R18=('arm','coin'),
  W06=('arm','coin'),W14=('eye','coin'),W20=('arm','coin'),O04=('arm','coin'),O08=('eye','atk'),O11=('arm','hp'),O13=('eye','coin'),O17=('arm','coin'),A04=('eye','coin'),A09=('arm','coin'),A13=('eye','coin'))
+# 동전만 있던 방에 놓는 것: c_이름=부적, glass=유리 조각, knot=매듭 끈
+REWARD=dict(V14='c_wick',L07='c_shell',L03='c_wrist',L29='c_sulfur',F25='c_lead',R18='c_shade',W20='c_quilt',
+ V03='glass',L21='glass',F03='glass',F26='glass',R05='glass',W02='glass',W22='glass',O12='glass',A08='glass', L12='knot',F11='knot',R12='knot',A11='knot')
+# 눈으로만, 허파로만 열리는 방
+VAULT=dict(L24=('eye','glass'),F19=('eye','c_glasses'),R06=('eye','hp'),O04=('eye','glass'),A04=('eye','knot'),F24=('gas','hp'),L25=('gas','glass'),W12=('gas','atk'),A02=('gas','c_ash'),R15=('gas','knot'))
 FOES=dict(village=['neighbor','roofbird'],lantern=['wick','moth','drunk'],factory=['stoker','gauge','moth'],rail=['conductor','runner'],water=['drowned','eel'],observatory=['watcher','clerk'],altar=['mourner','guard'],moon=['redone','redbat'])
 FLY={'roofbird','moth','watcher','redbat'}
 QUIET={'V01','V03','V10','V15','V16','L09','L06','R03','R01','O01','O02','W16','M02','M01','M04','L23','F23','W15','A12'}
@@ -42,6 +47,29 @@ def holes(s,o,far,r):
                 if (g[y-5:y+3,x0+(1 if sd>0 else 0):x1-(0 if sd>0 else 1)]==SOLID).all() and (g[y-3:y+1,x]==SOLID).all() and not s.lock[y-4:y+1,x0:x1].any() and far(x,y): c.append((r.rand(),sd,x,y,LN))
         if c: break
     return c
+def vault(s,o,kind,item,far,r):
+    """숨은 벽 너머 보이지 않는 발판 길(eye), 또는 독한 공기가 찬 긴 굴(gas)"""
+    g=k15(s); c=[]; dn=6 if kind=='eye' else 0
+    for LN in(30,26,22,18):
+        for a,b,y in spots(s,o,3,4):
+            for sd in(1,-1):
+                for k in(0,1):
+                    x=b+k if sd>0 else a-1; x0,x1=(x,x+LN+3) if sd>0 else(x-LN-2,x+1)
+                    if x0<3 or x1>s.W-3 or y+dn+4>s.H-2 or y<14: continue
+                    if (g[y-9:y+dn+3,x0+(1 if sd>0 else 0):x1-(0 if sd>0 else 1)]==SOLID).all() and (g[y-3:y+1,x]==SOLID).all() and not s.lock[y-8:y+dn+2,x0:x1].any() and far(x,y): c.append((r.rand(),sd,x,y,LN))
+        if c: break
+    if not c: return None
+    _,sd,x,y,LN=min(c); X=lambda i:x+i*sd
+    def box(i0,i1,y0,y1,v):
+        a,b=sorted((X(i0),X(i1))); s.g[y0:y1+1,a:b+1]=v; s.M[y0:y1+1,a:b+1]=True
+    box(3,LN,y-7,y,AIR)
+    if kind=='eye':
+        box(0,2,y-3,y,ILLU); box(7,LN-6,y+1,y+dn,AIR); box(7,LN-6,y+dn,y+dn,SPIKE); n=max(1,round((LN-13)/6.5)); w=(LN-12)/n
+        for i in range(n): m=int(round(7+w*(i+.5))); box(m-1,m+1,y-(i%2)*2,y-(i%2)*2,HIDDEN)
+    else:
+        box(0,2,y-3,y,AIR); a,b=sorted((X(4),X(LN))); s.g[y-7:y+1,a:b+1]=GAS
+        for j,i in enumerate(range(9,LN-5,7)): h=2+j%2; box(i,i+1,y-h,y,SOLID)
+    return dict(t='secret',k=item,x=int(X(LN-3)),y=int(y),gate=kind)
 def roomy(s):
     """비밀 방이 있어야 하는 방에 팔 자리가 있는가"""
     if s.id not in SECRET: return True
@@ -170,6 +198,14 @@ def fill(s):
             i=r.randint(len(xs)); n=sm['wall'][r.randint(len(sm['wall']))]; w,h=PROPS[n]['w']/48,PROPS[n]['h']/48; x,y=xs[i],ys[i]
             if clear(int(x-w-1),int(y-h-1),int(x+w+1),int(y+h+1)) and free(x-w,x+w,y): s.props.append([n,float(x),float(y),0,3])
     s.props=[p for p in s.props if r.rand()<{0:.56,1:.8,2:.5,3:.7}[p[4]]]      # 덜어 낸다: 화면마다 몇 개만
+    if s.id in VAULT:
+        kind,item=VAULT[s.id]; keep=[(e['x'],e['y']) for e in s.ents]; v=vault(s,o,kind,item,lambda x,y:far(x,y,6,ek) and all(abs(x-a)+abs(y-b)>=5 for a,b in keep if 1),np.random.RandomState(IDX[s.id]))
+        if v: s.ents.append(v)
+        else: print('굴 자리없음',s.id,kind)
+    if s.id in REWARD:      # 문에서 가장 먼 동전 항아리를 바꿔 놓는다
+        c=[e for e in s.ents if e['t']=='secret' and e['k']=='coin']
+        if c: max(c,key=lambda e:(e['gate']!='',min(abs(e['x']-a)+abs(e['y']-b) for a,b in ek)))['k']=REWARD[s.id]
+        else: print('바꿀 것 없음',s.id)
     s.reachmap=o; return s
 C3=CLAW|LEGS|EYE; BOSSROOM={'L23','F23','W15','A12','M01','O01','R01'}
 def top(s,x): 

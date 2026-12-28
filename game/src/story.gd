@@ -163,9 +163,18 @@ func _note(e:Ent)->void:
 	e.queue_free(); end()
 func _secret(e:Ent)->void:
 	begin(); await pose(m.pl,"kneel",.4); e.take(); snd("ok")
-	if e.e.k=="hp": G.s.maxhp+=1; G.s.hp=G.s.maxhp; m.ui.toast("불씨 하나를 더 품었다   체력이 늘었다")
+	var k:String=e.e.k
+	if k.begins_with("c_"): await charm(k.substr(2))
+	elif k=="knot": G.s.knots+=1; m.ui.toast("매듭 끈   부적을 묶을 칸이 하나 늘었다  %d"%G.s.knots)
+	elif k=="glass":
+		G.s.glass+=1; var g:int=G.s.glass%4
+		if g>0: m.ui.toast("등의 유리 조각   %d / 4"%g)
+		else: G.s.em=G.emax(); m.ui.toast("유리 넷이 맞물렸다   불씨를 더 담을 수 있다")
+	elif k=="hp": G.s.maxhp+=1; G.s.hp=G.s.maxhp; m.ui.toast("불씨 하나를 더 품었다   체력이 늘었다")
 	else: G.s.atk+=1; m.ui.toast("쇠지렛대 끝을 벼렸다   공격이 세졌다")
 	m.fx.ring(m.pl.mid(),120,Color(1,.8,.5),.6); e.queue_free(); G.save(); end()
+func charm(c:String)->void:
+	G.s.charms.append(c); var q:Array=G.CHARM[c]; m.ui.toast("부적   "+q[0]); await m.ui.read(q[0],"%s\n\n%s\n매듭 %d칸. 등불 곁에서 묶는다."%[q[3],q[2],q[1]])
 # ---- 도만의 가게
 func goods()->Array:
 	var S:Dictionary=G.s.shop; var it:=[]; var n:int=S.get("atk",0); var h:int=S.get("hp",0)
@@ -174,22 +183,26 @@ func goods()->Array:
 	if not S.has("shoes"): it.append({t="질긴 신발 끈",c=200,k="shoes",d="조금 더 빨리 걷는다."})
 	if not S.has("magnet"): it.append({t="자석 조각",c=150,k="magnet",d="떨어진 동전이 멀리서도 끌려온다."})
 	if not S.has("breath") and G.has("legs"): it.append({t="박하 뿌리",c=300,k="breath",d="돌진한 뒤 숨을 더 빨리 고른다."})
+	for c in [["purse",220],["spring",280],["pole",360]]: if not G.s.charms.has(c[0]): it.append({t="부적  "+G.CHARM[c[0]][0],c=c[1],k="c_"+c[0],d="%s  매듭 %d칸."%[G.CHARM[c[0]][2],G.CHARM[c[0]][1]]})
+	var kn:int=S.get("knot",0); if kn<2: it.append({t="매듭 끈",c=[260,520][kn],k="knot",d="부적을 묶을 칸이 하나 늘어난다."})
 	var r:int=S.get("rumor",0); if r<G.notes.rumors.size(): it.append({t="이야기 한 조각",c=60,k="rumor",d="도만이 듣고 다닌 이야기."})
 	var g:String=m.room.region; if not S.has("sec_"+g) and _secrets(g).size()>0: it.append({t="%s의 숨은 방"%G.REGION[g],c=120 if g in["village","lantern"] else 150,k="sec_"+g,d="아직 찾지 못한 숨은 방이 어느 방에 있는지 알려 준다."})
 	for q in it: q.p="%d"%q.c; q.off=G.s.coins<q.c
 	return it
 func _secrets(g:String)->Array:
 	var o:=[]
-	for id in G.rooms: if G.rooms[id].region==g: for i in G.rooms[id].ents.size(): if G.rooms[id].ents[i].t=="secret" and G.rooms[id].ents[i].get("gate","")!="" and not G.s.taken.has("%s#%d"%[id,i]): o.append([id,G.rooms[id].ents[i]])
+	for id in G.rooms: if G.rooms[id].region==g: for i in G.rooms[id].ents.size(): if G.rooms[id].ents[i].t=="secret" and G.rooms[id].ents[i].get("gate","")!="" and not G.s.taken.has(Ent.kof(id,G.rooms[id].ents[i],i)): o.append([id,G.rooms[id].ents[i]])
 	return o
 func buy(q:Dictionary)->void:
 	var S:Dictionary=G.s.shop; G.s.coins-=q.c; snd("coin"); S[q.k]=int(S.get(q.k,0))+1
 	match q.k:
 		"atk": G.s.atk+=1
 		"hp": G.s.maxhp+=1; G.s.hp+=1
+		"knot": G.s.knots+=1
 		"rumor": await m.ui.read("도만이 들려준 이야기",G.notes.rumors[S.rumor-1])
+	if q.k.begins_with("c_"): S.erase(q.k); await charm(q.k.substr(2)); G.save(); return
 	if q.k.begins_with("sec_"):
-		var a:=[]; for x in _secrets(q.k.substr(4)): a.append("%s   %s"%[G.rooms[x[0]].name,{arm="금 간 벽 뒤",eye="보이지 않는 길 너머",water="물 밑"}.get(x[1].get("gate",""),"구석진 곳")])
+		var a:=[]; for x in _secrets(q.k.substr(4)): a.append("%s   %s"%[G.rooms[x[0]].name,{arm="금 간 벽 뒤",eye="보이지 않는 길 너머",water="물 밑",gas="독한 공기 너머"}.get(x[1].get("gate",""),"구석진 곳")])
 		await m.ui.read("도만의 쪽지","\n".join(a))
 	if q.k!="rumor" and not q.k.begins_with("sec_"): m.ui.toast("%s   %s"%[q.t,q.d.trim_suffix(".")])
 	G.save()

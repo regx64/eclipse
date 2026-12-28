@@ -2,10 +2,10 @@ class_name Player extends Body
 ## 유성현. 사람일 때는 걷고 뛰고 휘두르는 것뿐이고, 능력마다 움직임이 하나씩 는다.
 const RUN:=325.0; const G0:=1700.0; const FALL:=1.4; const JV:=715.0; const DJ:=640.0; const CAP:=820.0
 const COYOTE:=.165; const BUF:=.13; const CUT:=-150.0; const DODGE:=[640.0,.225,.45]; const DASH:=[1080.0,.255,.54]   # 빠르기, 시간, 다시 쓰기까지
-const POGO:=620.0; const EMAX:=99; const EGAIN:=11; const ECOST:=33; const FOCUS:=.95      # 찍고 튀는 빠르기, 불씨: 가득, 한 대에, 한 번 쓰는 값, 한 칸 낫는 데 걸리는 시간
+const POGO:=620.0; const EGAIN:=11; const ECOST:=33; const FOCUS:=.95      # 찍고 튀는 빠르기, 불씨: 가득, 한 대에, 한 번 쓰는 값, 한 칸 낫는 데 걸리는 시간
 var foc:=0.0; var hh:=-1.0; var fcue:=0.0; var bounced:=false
 var rig:Rig; var face:=1; var coyote:=0.0; var buf:=0.0; var djump:=true; var dash_t:=0.0; var dash_cd:=0.0; var airdash:=true; var dash_v:=0.0; var cling:=0; var wj:=0.0; var wjx:=0.0
-var act:=""; var act_t:=0.0; var alen:=0.0; var struck:={}; var inv:=0.0; var stun:=0.0; var dead:=false; var safe:=Vector2.ZERO; var gas_t:=0.0; var lock:=false; var wish:=0.0; var swim:=false; var dinv:=0.0; var was_g:=true; var auto:=0.0; var pose:=""; var pk:=0.0; var trail:=[]; var buf_a:=""; var buf_at:=0.0; var glow:Sprite2D; var hidden_bar:=false; var climb_t:=0.0; var hop:=0.0; var buf_d:=0.0; var jt:=0.0; var jumping:=false; var ppos:=Vector2.ZERO; var dash0:=0.0
+var act:=""; var act_t:=0.0; var alen:=0.0; var struck:={}; var inv:=0.0; var stun:=0.0; var dead:=false; var safe:=Vector2.ZERO; var gas_t:=0.0; var gas_n:=0; var lock:=false; var wish:=0.0; var swim:=false; var dinv:=0.0; var was_g:=true; var auto:=0.0; var pose:=""; var pk:=0.0; var trail:=[]; var buf_a:=""; var buf_at:=0.0; var glow:Sprite2D; var hidden_bar:=false; var climb_t:=0.0; var hop:=0.0; var buf_d:=0.0; var jt:=0.0; var jumping:=false; var ppos:=Vector2.ZERO; var dash0:=0.0
 func _ready()->void: z_index=5; stepper=true; rig=Rig.make("father",.80); add_child(rig); glow=Room.glow(self,Vector2(0,-40),210,Color(.80,.86,1),.13); glow.z_index=-6; dress()
 func dress()->void: rig.dress(int(G.s.ab),not G.flag("coat_off"),G.flag("crowbar") and not hidden_bar)
 func free_()->bool: return not lock and not dead and stun<=0
@@ -21,14 +21,16 @@ func _physics_process(dt:float)->void:
 	if fr and foc<=0 and Input.is_action_just_pressed("dodge"): buf_d=BUF
 	var tc:=touch(); var wet:=(at(0,-34)&16)!=0; var gas:bool=(tc&32)!=0 and not ab&16
 	if gas:
-		gas_t+=dt; if gas_t>1.1: gas_t=0.0; hurt(1,0,true)
-	else: gas_t=max(0.0,gas_t-dt)
+		gas_t+=dt; if gas_t>.6: gas_t=0.0; gas_n+=1; hurt(1,0,true)
+		if gas_n>=3 and not dead: gas_n=0; vel=Vector2.ZERO; stun=.35; G.m.blink(func(): position=safe; vel=Vector2.ZERO; cling=0); G.m.ui.hint_once("gas","독한 공기다. 이 숨으로는 지나갈 수 없다.")
+	else:
+		gas_t=max(0.0,gas_t-dt); if gas_t<=0: gas_n=0
 	if ground or cling!=0 or wet: airdash=true; djump=true
 	var sp:=RUN*(1.12 if G.s.shop.has("shoes") else 1.0)*(.35 if gas else 1.0)
 	# ---- 회피와 돌진
 	if fr and buf_d>0 and dash_cd<=0 and not gas and (ground or coyote>0 or (ab&2 and airdash)):
 		var D:Array=DASH if ab&2 else DODGE; buf_d=0.0; act=""; jumping=false
-		var df:=int(ax) if ax!=0 else (-cling if cling!=0 else face); face=df; cling=0; dash_t=D[1]; dash0=D[1]; dash_v=df*D[0]; dash_cd=.38 if ab&2 and G.s.shop.has("breath") else D[2]; dinv=.22; Snd.play("dash",.7 if ab&2 else .4); if not ground: airdash=false
+		var df:=int(ax) if ax!=0 else (-cling if cling!=0 else face); face=df; cling=0; dash_t=D[1]; dash0=D[1]; dash_v=df*D[0]; dash_cd=(.38 if ab&2 and G.s.shop.has("breath") else D[2])*(.78 if G.on("shade") else 1.0); dinv=.34 if G.on("shade") else .22; Snd.play("dash",.7 if ab&2 else .4); if not ground: airdash=false
 		if ab&2: G.m.fx.burst(position-Vector2(0,30),8,Color(.8,.85,1),120,"dot",.35)
 	swim=false
 	if dash_t>0 and buf>0 and coyote>0 and not wet and dash0-dash_t>.05:       # 대시하다 바로 뛰기
@@ -107,12 +109,13 @@ func _attack(dt:float,fr:bool,ay:float)->void:
 		act="thrust" if buf_a=="thrust" else ("up" if ay<-.4 else "pogo" if ay>.4 and not ground and not swim else "swing"); act_t=0.0; alen={swing=.28,up=.28,thrust=.36,pogo=.30}[act]; struck={}; bounced=false; buf_at=0; Snd.play("thrust" if act=="thrust" else "swing",.55)
 		if wish!=0: face=int(wish)
 	if act=="": return
+	if G.on("wrist"): dt*=1.35
 	if act=="cast":
 		act_t+=dt; if act_t>=alen: act=""
 		return
 	var a0:float={thrust=.11,pogo=.02}.get(act,.055); var a1:float={thrust=.24,pogo=.19}.get(act,.17); var bf:=act_t; act_t+=dt
 	var R:=reach(); if bf<a0 and act_t>=a0:
-		var big:=1.12 if G.has("arm") else 1.0
+		var big:=(1.12 if G.has("arm") else 1.0)*(1.2 if G.on("pole") else 1.0)
 		if act=="thrust": G.m.fx.slash(position+Vector2(face*20,-38),0.0 if face>0 else PI,face,112*big,Color(.95,.97,1),"line")
 		elif act=="up": G.m.fx.slash(position+Vector2(0,-46),-PI/2,face,72*big)
 		elif act=="pogo": G.m.fx.slash(position+Vector2(0,-22),PI/2,-face,74*big); G.m.fx.arcs[-1].merge({by=self,o=Vector2(0,-22)})
@@ -121,7 +124,7 @@ func _attack(dt:float,fr:bool,ay:float)->void:
 	if act_t>=a0 and act_t<=a1:
 		if act!="thrust" and G.m.fx.parry(R)>0 and act=="pogo": _bounce()
 		if act=="pogo" and not bounced and _spikes(R): _bounce(); Snd.play("clank",.55,1.5); G.m.fx.burst(position+Vector2(0,34),7,Color(1,.9,.75),200,"spark",.3)
-		var dmg:float=(7.0 if act=="thrust" else 5.0)+1.5*G.s.atk
+		var dmg:float=((7.0 if act=="thrust" else 5.0)+1.5*G.s.atk+(2.5 if G.on("lead") else 0.0))*(1.6 if G.on("glasses") and G.s.hp<=1 else 1.0)
 		for e in room.foes.get_children()+room.ents.get_children():
 			if e.has_method("struck") and not struck.has(e) and e.hitbox().intersects(R):
 				
@@ -129,10 +132,10 @@ func _attack(dt:float,fr:bool,ay:float)->void:
 				if act=="pogo": _bounce()
 				if ok:
 					G.m.stop(.045); G.m.shake(3); if not act in["up","pogo"]: vel.x-=face*60
-					if not (e is Foe and e.blocked): gain(EGAIN)
+					if not (e is Foe and e.blocked): gain(EGAIN+(4 if G.on("wick") else 0))
 	if act_t>=alen: act=""
 func reach()->Rect2:
-	var b:=1.12 if G.has("arm") else 1.0
+	var b:=(1.12 if G.has("arm") else 1.0)*(1.2 if G.on("pole") else 1.0)
 	match act:
 		"thrust": return Rect2(position.x+(8 if face>0 else -8-106*b),position.y-54,106*b,32)
 		"up": return Rect2(position.x-44*b,position.y-138,88*b,84)
@@ -141,13 +144,13 @@ func reach()->Rect2:
 ## 내려찍은 것이 무엇이든 맞으면 튀어 오르고, 공중에서 쓰는 힘이 모두 돌아온다
 func _bounce()->void:
 	if bounced: return
-	bounced=true; vel.y=-POGO; airdash=true; djump=true; jumping=false; coyote=0; dinv=maxf(dinv,.10)
+	bounced=true; vel.y=-POGO*(1.2 if G.on("spring") else 1.0); airdash=true; djump=true; jumping=false; coyote=0; dinv=maxf(dinv,.10)
 func _spikes(r:Rect2)->bool:
 	for cy in range(int(position.y/24),int(r.end.y/24)+1): for cx in range(int(r.position.x/24)+1,int(r.end.x/24)): if room.f(cx,cy)&8: return true
 	return false
 # ---- 불씨: 때려서 모으고, 누르고 있으면 몸을 데우고, 짧게 누르면 던진다
 func gain(n:int)->void:
-	var o:int=G.s.em; G.s.em=mini(EMAX,o+n); G.m.ui.em_t=1.0
+	var o:int=G.s.em; G.s.em=mini(G.emax(),o+n); G.m.ui.em_t=1.0
 	if o<ECOST and G.s.em>=ECOST and G.s.hp<G.s.maxhp and not G.flag("h_heal"): G.set_flag("h_heal"); G.m.ui.hint("불씨가 모였다.   땅에 서서 {heal}를 누르고 있으면 몸이 한 칸 낫는다.",9.0)
 func _ember(dt:float,fr:bool)->void:
 	if not fr or not G.flag("crowbar") or hidden_bar: foc=0.0; hh=-1.0; return
@@ -162,7 +165,7 @@ func _ember(dt:float,fr:bool)->void:
 			if foc==0: Snd.play("focus",.55)
 			foc+=dt; vel.x=move_toward(vel.x,0.0,dt*2600); fcue-=dt
 			if fcue<=0: fcue=.045; var a:=randf()*TAU; var o:=Vector2(cos(a),sin(a))*randf_range(50,90); G.m.fx.P.append({p=mid()+o,v=-o*3.4,c=Color(1,.72,.38),k="motes",t=.34,l=.34,r=3.4,a=0.0})
-			if foc>=FOCUS: foc=.001; G.s.em-=ECOST; heal(1); Snd.play("fire",.7,1.25); G.m.fx.ring(mid(),84,Color(1,.78,.46),.45); G.m.fx.burst(mid(),18,Color(1,.72,.38),190,"motes",.8,40); G.m.ui.em_t=1.0
+			if foc>=(.60 if G.on("quilt") else FOCUS): foc=.001; G.s.em-=ECOST; heal(1); Snd.play("fire",.7,1.25); G.m.fx.ring(mid(),84,Color(1,.78,.46),.45); G.m.fx.burst(mid(),18,Color(1,.72,.38),190,"motes",.8,40); G.m.ui.em_t=1.0
 			return
 	elif hh>=0:
 		if hh<=.18 and foc<=0: _throw()
@@ -173,10 +176,11 @@ func _throw()->void:
 	if not G.flag("beat_lamplighter") or act!="" or dash_t>0 or cling!=0 or swim: return
 	if G.s.em<ECOST: G.m.ui.hint_once("noem","불씨가 모자란다. 적을 때리면 모인다."); G.m.ui.em_t=1.0; return
 	G.s.em-=ECOST; G.m.ui.em_t=1.0; act="cast"; act_t=0.0; alen=.28; struck={}; vel=Vector2(-face*110,minf(vel.y,0.0)); jumping=false; if wish!=0: face=int(wish)
-	G.m.fx.bolt(position+Vector2(face*26,-42),face,15.0+3.0*G.s.atk); Snd.play("bolt",.8); G.m.shake(3)
+	G.m.fx.bolt(position+Vector2(face*26,-42),face,(15.0+3.0*G.s.atk)*(1.5 if G.on("sulfur") else 1.0)); Snd.play("bolt",.8); G.m.shake(3)
 func hurt(n:int,dir:float,raw:=false)->bool:
 	if dead or ((inv>0 or dinv>0) and not raw) or G.m.busy or G.m.trans: return false
-	G.s.hp-=n; inv=1.15; Snd.play("hurt",.8); G.m.stop(.09); G.m.shake(8); G.m.ui.hurt_t=1.0; G.m.fx.burst(mid(),10,Color(.06,.06,.09),200,"dot",.6); act=""; cling=0; dash_t=0; foc=0.0; hh=-1.0
+	G.s.hp-=n; inv=1.75 if G.on("shell") else 1.15; if G.on("ash"): gain(16)
+	Snd.play("hurt",.8); G.m.stop(.09); G.m.shake(8); G.m.ui.hurt_t=1.0; G.m.fx.burst(mid(),10,Color(.06,.06,.09),200,"dot",.6); act=""; cling=0; dash_t=0; foc=0.0; hh=-1.0
 	if not raw: stun=.20; vel=Vector2(dir*250,-230)
 	if G.s.hp<=0: G.s.hp=0; die()
 	return true

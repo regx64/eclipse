@@ -218,9 +218,74 @@ def bigbell(k): use('observatory'); k.line([(0,-4),(0,20)],8,K,1,1,1); bell_(k,0
 def bed(k): p=P(); box(k,-66,-30,66,-12,p); [k.line([(x,0),(x,-h)],8,K,1,1,1) or k.line([(x-2,0),(x-2,-h)],1.6,HI,.8) for x,h in((-68,74),(68,46))]; q=spline([(-60,-30),(-56,-44),(-10,-46),(30,-50),(64,-40),(64,-14),(-20,-16),(-60,-22)],True); k.fill(q,'5a3a52'); k.outline(q,2.4,K); hatch(k,q[:36],16,8,HI,.4,1); s=spline([(-62,-32),(-60,-50),(-36,-50),(-34,-34)],True); k.fill(s,'b8b4cc'); k.outline(s,2,K)
 @prop(84,64,pal_='rail')
 def toolbox(k): p=P(); box(k,-30,-26,30,0,p); k.line(spline([(-14,-26),(-12,-38),(12,-38),(14,-26)]),4,K,1,1,1); k.line([(-34,-26),(34,-26)],3,HI,.8); k.line([(20,-26),(32,-50)],4,HI,.9,1,1)
+# ---- 부적과 조각
+GD='ffe0a0'
+def _cord(k,y=-38): k.line(spline([(-1,y),(-9,y-8),(0,y-15),(9,y-8),(1,y)]),1.7,'c9a878',.95,.5,.5)
+def _ch(k): k.glow(0,-18,40,'ffd98a',.34); _cord(k)
+@prop(36,58)
+def glass(k):
+    k.glow(0,-18,42,'ffc27a',.36); q=[(-11,-6),(-14,-26),(-2,-38),(12,-28),(8,-9),(-1,0)]; k.fill(q,'8fb4d8',.75); k.fill([(-14,-26),(-2,-38),(0,-20)],'e6f3ff',.9); k.fill([(8,-9),(-1,0),(0,-20)],'4c6e9c',.9); k.fill([(-11,-6),(-14,-26),(0,-20)],'ffc98a',.45); k.outline(q,2.2,K); k.line([(-11,-24),(-3,-34)],1.4,'ffffff',.9)
+@prop(36,58)
+def knot(k):
+    k.glow(0,-18,40,'ffd98a',.3)
+    for w,c in((6.4,K),(3.6,'b4543c'),(1.1,'ffb894')):
+        k.line(spline([(-3,0),(-6,-10),(9,-18),(4,-31),(-7,-27),(-8,-15),(8,-9),(9,0)]),w,c,1,.8,.8); k.line(spline([(4,-31),(-2,-42),(2,-46)]),w,c,1,.8,.8)
+@prop(36,58)
+def c_wick(k):
+    _ch(k); k.line([(0,-36),(0,-22)],5,K,1,1,1); k.line([(0,-36),(0,-22)],2.6,'d8c49a',1,1,1)
+    for d in(-1,0,1): k.line(spline([(0,-22),(d*4,-12),(d*8,-2)]),5,K,1,.9,.6); k.line(spline([(0,-22),(d*4,-12),(d*8,-2)]),2.4,'e8d6ae',1,.9,.5)
+    k.line([(-5,-23),(5,-23)],3.4,'b4543c',1,1,1); k.fill(ell(0,-1,3,4),'ffb060')
+@prop(36,58)
+def c_shell(k):
+    _ch(k); q=spline([(0,-37),(-15,-22),(-13,-7),(0,-1),(13,-7),(15,-22)],True,6); k.fill(q,'cfd6ee'); k.fill(spline([(0,-37),(-15,-22),(-13,-7),(-4,-3)],True,6),'8e9ac4',.8); [k.line(spline([(0,-36),(x*.8,-20),(x,-5)]),1.3,'4a5480',.9) for x in(-9,-4.5,0,4.5,9)]; k.outline(q,2.4,K)
+@prop(36,58)
+def c_wrist(k):
+    _ch(k)
+    for w,c in((8,K),(5,'5a78b8'),(1.2,'cfe0ff')): k.line(ell(0,-18,12,15,40),w,c,1,1,1)
+    for y in(-30,-6): k.line([(-3,y-3),(3,y+3)],2,GD,1,1,1); k.line([(3,y-3),(-3,y+3)],2,GD,1,1,1)
+@prop(36,58)
+def c_sulfur(k):
+    _ch(k); q=spline([(-5,-34),(-13,-14),(-10,-1),(10,-1),(13,-14),(5,-34)],n=6); k.fill(q,'6a5136'); k.outline(q,2.4,K); k.line([(-7,-32),(7,-32)],4,'b4543c',1,1,1); k.fill(spline([(-9,-3),(-6,-12),(0,-15),(6,-12),(9,-3)],True,6),'f2d24a'); [k.fill(ell(x,y,1.5,1.5,8),'fff3a8') for x,y in((-3,-8),(2,-11),(4,-5),(-5,-19),(5,-21))]
+@prop(36,58)
+def c_lead(k):
+    _ch(k); q=[(-4,-36),(4,-36),(6,-29),(12,-6),(9,0),(-9,0),(-12,-6),(-6,-29)]; k.fill(q,'5b6276'); k.fill([(-4,-36),(-6,-29),(-12,-6),(-9,0),(-3,0),(-2,-36)],'9aa4bf',.85); k.outline(q,2.4,K); k.line([(-9,-12),(10,-12)],1.6,K,.8); k.line([(-3,-22),(4,-22)],1.6,GD,.9)
+@prop(36,58)
+def c_shade(k):
+    _ch(k)
+    for w,c in((7,K),(3.6,'5b4a86'),(1,'cbb8ff')): k.line(spline([(0,-37),(-13,-26),(9,-19),(-9,-10),(12,-1)]),w,c,1,.5,.2)
+    k.fill(ell(12,-2,2.4,2.4,10),GD)
+@prop(36,58)
+def c_quilt(k):
+    _ch(k); C=['b4543c','d9b87a','4d6aa6','7a9a78']
+    for i in range(2):
+        for j in range(2): x,y=-13+i*13,-31+j*14; k.fill([(x,y),(x+13,y),(x+13,y+14),(x,y+14)],C[(i+2*j)%4])
+    q=[(-13,-31),(13,-31),(13,-3),(-13,-3)]; k.outline(q,2.4,K); k.line([(0,-30),(0,-4)],1.2,'fff0d0',.9,1,1); k.line([(-12,-17),(12,-17)],1.2,'fff0d0',.9,1,1)
+@prop(36,58)
+def c_glasses(k):
+    _ch(k)
+    for x in(-8,8): k.fill(ell(x,-18,7,7.6),'a9c8e8',.6); k.outline(ell(x,-18,7,7.6),4,K); k.outline(ell(x,-18,7,7.6),1.8,GD)
+    k.line([(-2,-20),(2,-20)],2.4,GD,1,1,1); k.line([(5,-24),(9,-18),(7,-14),(12,-12)],1.5,'ffffff',1); k.line([(9,-18),(14,-21)],1.2,'ffffff',.9)
+@prop(36,58)
+def c_ash(k):
+    _ch(k); q=spline([(-14,-22),(-11,-6),(-5,0),(5,0),(11,-6),(14,-22)],n=6); k.fill(spline([(-13,-22),(-6,-31),(2,-34),(8,-28),(13,-22)],True,6),'8d8a96'); k.fill(ell(2,-28,3,2.4),'ff8a4a',.95); k.fill(ell(-5,-25,1.8,1.5),'ffb070',.9); k.fill(q,'3e3a4c'); k.outline(q,2.4,K); k.line([(-14,-22),(14,-22)],2.4,GD,.95,.8,.8)
+@prop(36,58)
+def c_pole(k):
+    _ch(k); k.line([(-11,-1),(11,-36)],8,K,1,1,1); k.line([(-11,-1),(11,-36)],4.6,'8a6242',1,1,1); k.line([(-11,-3),(9,-36)],1.2,'e8c090',.9)
+    for u in(.2,.5,.8): x,y=-11+22*u,-1-35*u; k.line([(x-4,y-3),(x+4,y+3)],2.6,GD,1,1,1)
+@prop(36,58)
+def c_spring(k):
+    _ch(k); z=[(0,-37)]+[((-11 if i%2 else 11),-33+i*4.6) for i in range(7)]+[(0,-1)]
+    for w,c in((5.6,K),(2.8,'aeb9d4'),(1,'ffffff')): k.line(spline(z,n=6),w,c,1,1,1)
+@prop(36,58)
+def c_purse(k):
+    _ch(k); q=spline([(-6,-32),(-15,-14),(-11,-1),(11,-1),(15,-14),(6,-32)],n=6); k.fill(q,'6a3a52'); k.outline(q,2.4,K); k.line(spline([(-9,-30),(0,-27),(9,-30)]),3.6,GD,1,.7,.7); k.fill(ell(0,-14,5,5),GD); k.fill(ell(1.4,-15,3.4,3.4),'6a3a52')
 def one(n):
     f,w,h,an,regs,big,pl=PR[n]; use(pl); W,H=w+2*PAD,h+2*PAD; k=Ink(W,H,sum(map(ord,n)),SC); ty=H-PAD if an=='floor' else PAD if an=='ceil' else H/2; k.c.translate(W/2,ty); g0=k.glow; k.glow=lambda x,y,r,*a,**kw:g0(x,y,max(6,min(r,W/2-abs(x),y+ty,H-y-ty)),*a,**kw); f(k); put(k.img(),f'{G}/art/props/{n}.webp',90)
-if __name__=='__main__':
+if __name__=='__main__' and len(sys.argv)>2:      # 이름을 주면 그것만 다시 그린다
+    d=json.load(open(f'{G}/data/props.json'))
+    for n in sys.argv[2:]: one(n); v=PR[n]; d[n]=dict(w=v[1],h=v[2],anchor=v[3],regs=v[4],big=bool(v[5]))
+    json.dump(d,open(f'{G}/data/props.json','w'))
+elif __name__=='__main__':
     from multiprocessing import Pool
     os.makedirs(G+'/art/props',exist_ok=True); [os.remove(f'{G}/art/props/{f}') for f in os.listdir(G+'/art/props')]
     json.dump({n:dict(w=v[1],h=v[2],anchor=v[3],regs=v[4],big=bool(v[5])) for n,v in PR.items()},open(f'{G}/data/props.json','w'))

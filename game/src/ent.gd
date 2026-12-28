@@ -1,9 +1,12 @@
 class_name Ent extends Node2D
 ## 방에 놓인 것들: 저장 등불, 역, 사람, 상점, 글, 비밀, 항아리, 문, 장치
 var e:={}; var t:=""; var room; var key:=""; var spr:Sprite2D; var rig:Rig; var pr:=""; var tm:=0.0; var dr={}; var gl:Sprite2D; var bob:=0.0; var used:=false; var pose:=""; var pk:=0.0; var lift:=0.0
-static func make(d:Dictionary,rm,i:int)->Ent: var n:=Ent.new(); n.e=d; n.t=d.t; n.room=rm; n.key="%s#%d"%[rm.id,i]; n.position=rm.px(d.x,d.y); return n
+static func make(d:Dictionary,rm,i:int)->Ent: var n:=Ent.new(); n.e=d; n.t=d.t; n.room=rm; n.key=kof(rm.id,d,i); n.position=rm.px(d.x,d.y); return n
 func _pic(n:String,an:="floor",z:=0,s:=1.0)->Sprite2D:
 	var q:=Sprite2D.new(); q.texture=G.tex("props/%s.webp"%n); q.scale=Vector2.ONE*s/1.6; q.z_index=z; var h:float=q.texture.get_height()/1.6*s; q.position.y=-h/2+26*s if an=="floor" else h/2-26*s if an=="ceil" else 0.0; add_child(q); return q
+## 나중에 놓은 것은 번호가 아니라 이름으로 기억한다. 예전 저장에서 그 자리 동전을 이미 가져갔어도 남아 있게
+static func kof(id:String,d:Dictionary,i:int)->String:
+	var k:String=str(d.get("k","")); return "%s!%s"%[id,k] if d.t=="secret" and (k.begins_with("c_") or k in["glass","knot"]) or d.t=="secret" and str(d.get("gate","")) in["gas"] else "%s#%d"%[id,i]
 func taken()->bool: return G.s.taken.has(key)
 func take()->void: G.s.taken[key]=1
 func _ready()->void:
@@ -33,7 +36,7 @@ func _ready()->void:
 		"jar": if taken(): queue_free(); return
 		"chase","boss": pass
 	if t=="note": spr=_pic("note"); gl=Room.glow(self,Vector2(0,-14),70,Color(1,.93,.75),.35); pr="읽는다"
-	if t=="secret": spr=_pic({hp="relic",atk="shard",coin="pots"}[e.k]); gl=Room.glow(self,Vector2(0,-18),90,Color(1,.8,.5),.45); pr="줍는다" if e.k!="coin" else ""
+	if t=="secret": spr=_pic({hp="relic",atk="shard",coin="pots"}.get(e.k,e.k)); gl=Room.glow(self,Vector2(0,-18),90,Color(1,.8,.5),.45); pr="줍는다" if e.k!="coin" else ""
 	if t=="jar": spr=_pic("jar"); spr.flip_h=int(e.x)%2==0; spr.scale*=1.0+.25*float(int(e.x)%3==0)
 	if t=="warm": gl=Room.glow(self,Vector2.ZERO,46,Color(1,.6,.3),.9); tm=9.0
 	if t=="lost": gl=Room.glow(self,Vector2(0,-30),80,Color(.7,.8,1),.8); pr=""

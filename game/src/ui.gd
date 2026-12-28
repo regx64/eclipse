@@ -179,19 +179,35 @@ func controls()->void:
 func pause_menu()->void:
 	G.m.pause(true); var s:=0
 	while true:
-		s=await pick("잠시 멈춤",[{t="계속하기"},{t="지도"},{t="모은 글"},{t="몸의 변화"},{t="설정"},{t="마지막 등불로 돌아가기",d="가진 동전은 그대로다. 길이 막혔을 때 쓴다.",off=G.m.busy or (G.m.boss and G.m.boss.on)},{t="첫 화면으로",d="마지막으로 저장된 곳에서 이어진다."}],{sel=s,foot="할 일   "+G.goal()[2]})
+		s=await pick("잠시 멈춤",[{t="계속하기"},{t="지도"},{t="모은 글"},{t="몸의 변화"},{t="부적",p="%d / %d"%[G.s.charms.size(),G.CHARM.size()]},{t="설정"},{t="마지막 등불로 돌아가기",d="가진 동전은 그대로다. 길이 막혔을 때 쓴다.",off=G.m.busy or (G.m.boss and G.m.boss.on)},{t="첫 화면으로",d="마지막으로 저장된 곳에서 이어진다."}],{sel=s,foot="할 일   "+G.goal()[2]})
 		match s:
 			-1,0: G.m.pause(false); return
 			1: await map()
 			2: await library()
 			3: await body_()
-			4: await options()
-			5: G.m.pause(false); G.m.slain={}; G.m.warp(G.s.room,null); return
-			6: G.save(); G.m.pause(false); await G.m.fade_to(1.0,.5); G.m.title(); return
+			4: await charms()
+			5: await options()
+			6: G.m.pause(false); G.m.slain={}; G.m.warp(G.s.room,null); return
+			7: G.save(); G.m.pause(false); await G.m.fade_to(1.0,.5); G.m.title(); return
 func body_()->void:
 	var it:=[]; for k in G.AB: if G.has(k): it.append({t=G.AB_NAME[k],d=G.keys(G.AB_HELP[k]),p="변했다"})
 	if it.size()<6: it.append({t="아직 사람인 곳  %d"%(6-it.size()) if it.size()>0 else "아직 사람 그대로다",d="",off=true})
 	while (await pick("몸의 변화",it,{sel=0}))>=0: pass
+## 부적: 등불 곁에서만 묶고 푼다
+func at_lamp()->bool: return G.m.room.ents.get_children().any(func(e): return e is Ent and e.t=="save" and e.position.distance_to(G.m.pl.position)<150)
+func charms()->void:
+	var s:=0
+	while true:
+		var it:=[]; var lamp:=at_lamp(); var room:int=G.s.knots-G.knots_used()
+		for k in G.CHARM:
+			var q:Array=G.CHARM[k]; var own:bool=G.s.charms.has(k); var w:bool=G.on(k);
+			it.append({t=q[0],k=k,d=q[2]+("" if lamp else "   (등불 곁에서만 갈아 낀다)"),p="묶음" if w else "",kn=[q[1],w],ic="c_"+k} if own else {t="?",k="",d="아직 얻지 못했다.",p="",off=true})
+		s=await pick("부적    매듭 %d / %d"%[G.knots_used(),G.s.knots],it,{sel=s}); if s<0: return
+		var c:String=it[s].k
+		if not lamp: Snd.play("clank",.3,.8); toast("등불 곁에서만 갈아 낄 수 있다")
+		elif G.on(c): G.s.worn.erase(c); G.save()
+		elif G.CHARM[c][1]<=room: G.s.worn.append(c); Snd.play("ok",.7,1.3); G.save()
+		else: Snd.play("clank",.3,.8); toast("매듭이 모자란다")
 func library()->void:
 	if G.s.notes.is_empty(): await read("모은 글","아직 주운 글이 없다."); return
 	var s:=0
@@ -375,13 +391,13 @@ func _hud()->void:
 		var ga:=a*clampf(minf(goal_t,(7.0-goal_t)*2.0),0,1); tx(goal_[2],W-40,96 if G.touch else 50,19,Color(PALE,ga*.95),2); tx("할 일",W-40-f.get_string_size(goal_[2],0,-1,19).x-14,96 if G.touch else 50,16,Color(GOLD,ga),2)
 ## 불씨를 담는 등. 셋으로 나뉜 눈금 하나가 한 번 쓸 만큼이다
 func _lamp(p:Vector2,a:float)->void:
-	var R:=23.0; var u:=clampf(em_v/99.0,0,1); var rdy:bool=G.s.em>=33; cv.draw_circle(p,R+3,Color(INK,.82*a))
+	var R:=23.0; var u:=clampf(em_v/99.0,0,1); var xt:int=(G.emax()-99)/33
+	for i in xt: var q:=p+Vector2(-9+i*9 if xt>1 else 0,R+11); cv.draw_circle(q,4.4,Color(INK,.8*a)); cv.draw_circle(q,3.0,Color(1,.74,.40,a) if G.s.em>=132+i*33 else Color(.45,.47,.58,.7*a))
+	var rdy:bool=G.s.em>=33; cv.draw_circle(p,R+3,Color(INK,.82*a))
 	if u>.005:
 		if rdy: cv.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(46,46),Vector2(92,92)),false,Color(1,.62,.28,(.30+.06*sin(t*3)+.3*em_t)*a))
-		var y:=R-2.0*R*u; var o:PackedVector2Array=[]; var th:=asin(clampf(y/R,-1,1))
-		for i in 25: var g:=lerpf(th,PI-th,i/24.0); o.append(p+Vector2(cos(g),sin(g))*(R-1.5))
-		if u<.97: for i in 7: var x:=lerpf(-cos(th),cos(th),(i+1)/8.0)*(R-1.5); o.append(p+Vector2(x,y+1.6*sin(t*4+i*1.1)))
-		if o.size()>3 and u>.02: cv.draw_colored_polygon(o,Color(1,.74,.40,.95*a) if rdy else Color(.72,.46,.30,.8*a))
+		var y:=int(R-2.0*R*u); var c:=Color(1,.74,.40,.95*a) if rdy else Color(.72,.46,.30,.8*a)
+		for i in range(maxi(y,-22),22): var w:=sqrt((R-1.2)*(R-1.2)-i*i); cv.draw_rect(Rect2(p.x-w,p.y+i,w*2,1.05),Color(c,c.a*(.45+.3*sin(t*4)*.5 if i==y else 1.0)))
 	for i in [1,2]: var yy:float=R-2.0*R*i/3.0; var w:=sqrt(R*R-yy*yy); for d in [-1,1]: cv.draw_line(p+Vector2(d*w,yy),p+Vector2(d*(w-6),yy),Color(.02,.024,.04,.9*a),1.6)
 	cv.draw_arc(p,R+1,0,TAU,40,Color(1,.86,.6,.95*a) if rdy else Color(.80,.84,.95,.6*a),1.8,true); cv.draw_line(p+Vector2(-8,-R-5),p+Vector2(8,-R-5),Color(.80,.84,.95,.7*a),2.0,true); cv.draw_arc(p+Vector2(0,-R-6),5,PI,TAU,12,Color(.80,.84,.95,.7*a),1.6,true)
 func _bossbar()->void:
@@ -417,7 +433,9 @@ func _menu()->void:
 	for j in vis:
 		var i:int=top+j; var q=cur.i[i]; var y=r.position.y+108+j*42; var s:bool=i==cur.s; var c:=Color(.42,.44,.52) if q.get("off",false) else PALE
 		if s: cv.draw_rect(Rect2(r.position.x+28,y-29,r.size.x-56,40),Color(.60,.68,.95,.14*k)); cv.draw_rect(Rect2(r.position.x+28,y-29,3,40),Color(GOLD,k))
-		tx(q.t,r.position.x+52,y,22,Color(c,k)); tx(str(q.get("p","")),r.end.x-52,y,20,Color(GOLD if not q.get("off",false) else c,k),2)
+		if q.has("ic"): var it:=G.tex("props/%s.webp"%q.ic); var iz:=Vector2(it.get_size())/1.6*.62; cv.draw_texture_rect(it,Rect2(Vector2(r.position.x+66,y-8)-iz*.5,iz),false,Color(1,1,1,k))
+		if q.has("kn"): for e in q.kn[0]: var hp:=Vector2(r.end.x-62-e*17,y-8); cv.draw_circle(hp,5.5,Color(INK,k)); cv.draw_arc(hp,5.5,0,TAU,18,Color(GOLD,k),1.5,true); if q.kn[1]: cv.draw_circle(hp,3.4,Color(GOLD,k))
+		tx(q.t,r.position.x+(92 if q.has("ic") else 52),y,22,Color(c,k)); tx(str(q.get("p","")),r.end.x-(128 if q.has("kn") else 52),y,20,Color(GOLD if not q.get("off",false) else c,k),2)
 	if n>vis: tx("%d / %d"%[cur.s+1,n],r.end.x-40,r.end.y-24,16,Color(DIMC,k),2)
 	var ds:=lay(str(cur.i[cur.s].get("d",o.get("foot",""))),f,18,650); for i in ds.size(): tx(ds[i],W/2,r.end.y-46+i*24,18,Color(DIMC,k),1)
 func _title()->void:
