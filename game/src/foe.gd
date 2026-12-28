@@ -8,7 +8,7 @@ drowned=[24,42,300,74,.55,.25,.85,"claw",8],eel=[17,70,380,240,.45,.55,1.1,"dart
 mourner=[28,38,380,270,.85,.25,1.6,"candle",11],guard=[34,44,340,140,.60,.24,.95,"spear",12],redone=[32,104,460,170,.45,.50,.80,"lunge",12],
 roofbird=[8,80,360,260,.40,.70,1.3,"dive",3],moth=[9,60,340,220,.55,.20,1.5,"drop",4],redbat=[15,120,460,300,.34,.75,.95,"dive",9]}
 const FLY:=["roofbird","moth","watcher","redbat"]
-var key:=""; var k:=""; var c:=[]; var hp:=10.0; var st:="walk"; var t:=0.0; var rig:Rig; var dir:=1; var home:=Vector2.ZERO; var fl:=0.0; var fly:=false; var av:=Vector2.ZERO; var kb:=0.0; var dead:=false; var bob:=0.0; var fired:=false; var awake:=false; var drag:=1.0
+var key:=""; var k:=""; var c:=[]; var hp:=10.0; var st:="walk"; var t:=0.0; var rig:Rig; var dir:=1; var home:=Vector2.ZERO; var fl:=0.0; var fly:=false; var av:=Vector2.ZERO; var kb:=0.0; var dead:=false; var bob:=0.0; var fired:=false; var awake:=false; var drag:=1.0; var blocked:=false
 func setup(kind:String,at_:Vector2,rm)->void:
 	k=kind; c=T[kind]; hp=c[0]; room=rm; position=at_; home=at_; fly=k in FLY; rig=Rig.make(kind,.86); add_child(rig); dir=1 if randf()<.5 else -1; hw=17; ht=62; t=randf()*2; bob=randf()*9
 	if k=="runner": ht=42; hw=20
@@ -18,7 +18,8 @@ func setup(kind:String,at_:Vector2,rm)->void:
 func hitbox()->Rect2: return box().grow(7) if not dead else Rect2(-9999,-9999,1,1)
 func struck(dmg:float,d:int,how:String)->bool:
 	if dead: return false
-	if k=="guard" and st in["walk","chase"] and d==-dir and how!="thrust": G.m.fx.burst(mid()+Vector2(dir*20,0),6,Color(1,.9,.7),190,"spark",.3); Snd.play("clank",.8); kb=d*120; return true
+	blocked=k=="guard" and st in["walk","chase"] and d==-dir and not how in["thrust","pogo","fire"]
+	if blocked: G.m.fx.burst(mid()+Vector2(dir*20,0),6,Color(1,.9,.7),190,"spark",.3); Snd.play("clank",.8); kb=d*120; return true
 	hp-=dmg; fl=1.0; kb=d*(230 if not fly else 300)*drag; awake=true; Snd.play("hit",.75); G.m.fx.burst(mid(),9,Color(.05,.05,.08),230,"dot",.5); G.m.fx.burst(mid(),4,G.TINT[room.region],150,"spark",.3)
 	if st=="wind" and how=="thrust" and hp>0: st="rec"; t=.5
 	if hp<=0: _die(d)
@@ -27,7 +28,7 @@ func struck(dmg:float,d:int,how:String)->bool:
 	return true
 func _die(d:int)->void:
 	dead=true; t=0.0; G.m.slain[key]=1; Snd.play("die",.35,1.35); vel=Vector2(d*170,-220); G.m.fx.coin(mid(),c[8]); G.m.fx.burst(mid(),20,Color(.05,.05,.08),260,"dot",.8); G.m.fx.burst(mid(),9,G.TINT[room.region],110,"motes",1.4,40)
-	if G.s.hp<G.s.maxhp and randf()<(.16 if G.s.hp>2 else .34): var e=Ent.make({t="warm",x=0,y=0},room,-1); e.position=mid(); room.ents.call_deferred("add_child",e)
+	if G.s.hp<G.s.maxhp and randf()<(.06 if G.s.hp>2 else .20): var e=Ent.make({t="warm",x=0,y=0},room,-1); e.position=mid(); room.ents.call_deferred("add_child",e)
 func see(pl)->bool:
 	var d:Vector2=pl.mid()-mid()
 	if absf(d.x)>c[2] or absf(d.y)>(210 if not fly else 300) or pl.dead or G.m.busy: return false

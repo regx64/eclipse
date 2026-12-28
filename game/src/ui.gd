@@ -1,7 +1,7 @@
 class_name Ui extends CanvasLayer
 ## 화면 위의 모든 글과 메뉴. 한 노드의 _draw 에서 다 그린다.
 const W:=1280.0; const H:=720.0; const INK:=Color(.018,.022,.036); const PALE:=Color(.90,.91,.95); const DIMC:=Color(.62,.65,.74); const GOLD:=Color(.96,.80,.52); const RED:=Color(1,.44,.40)
-var cv:Control; var f:Font; var fb:Font; var hurt_t:=0.0; var coin_t:=0.0; var coin_v:=0.0; var boss=null; var bossv:=1.0; var dlg=null; var cur=null; var toasts:=[]; var hint_=null; var hinted:={}; var area=null; var voice_=null; var map_dirty:={}; var mtex:={}; var mapv=null; var pr=null; var hud:=1.0; var note_=null; var date=null; var cred=null; var titl:=0.0; var t:=0.0; var skip_test:=false; var hold:=0.0; var said:=[]; var test_pick:=-1; var auto:=false
+var cv:Control; var f:Font; var fb:Font; var hurt_t:=0.0; var em_t:=0.0; var em_v:=0.0; var coin_t:=0.0; var coin_v:=0.0; var boss=null; var bossv:=1.0; var dlg=null; var cur=null; var toasts:=[]; var hint_=null; var hinted:={}; var area=null; var voice_=null; var map_dirty:={}; var mtex:={}; var mapv=null; var pr=null; var hud:=1.0; var note_=null; var date=null; var cred=null; var titl:=0.0; var t:=0.0; var skip_test:=false; var hold:=0.0; var said:=[]; var test_pick:=-1; var auto:=false
 const NAMEC:={"성현":Color(.74,.82,1),"은하":Color(1,.80,.62),"이수":Color(1,.90,.58),"덕순":Color(.86,.94,.76),"도만":Color(.94,.78,.96),"순임":Color(.72,.95,.92),"문해":Color(.66,.90,1),"진호":Color(.82,.76,1)}
 var skippable:=false; var skip:=false; var skh:=0.0; var skt:=0.0; var card_=null; var goal_t:=0.0; var goal_=null   # 장면 건너뛰기, 장면 제목, 할 일
 func _ready()->void:
@@ -173,9 +173,9 @@ func options()->void:
 		if s==4: G.opt.keys=1-int(G.opt.keys); G.save_opt()
 		if s==5: await controls()
 func controls()->void:
-	if G.touch: await read("조작","왼쪽 아래를 밀면 그쪽으로 걷는다. 벽과 물에서는 위아래로도 움직인다.\n아래로 밀며 뛰면 발판에서 내려간다.\n위로 밀며 휘두르면 위를 친다.\n오른쪽 단추로 뛰고, 휘두르고, 찌르고, 대시하고, 살핀다.\n오른쪽 위에 지도와 멈춤이 있다.\n \n글과 메뉴는 화면을 누르면 넘어간다."); return
-	var a:=["화살표","Z 또는 스페이스","X 또는 J","A 또는 V","C 또는 Shift","위 화살표, E, Enter"] if int(G.opt.keys)==0 else ["W A S D","스페이스 또는 Z","J 또는 X","K 또는 V","L 또는 Shift","W, E, Enter"]
-	await read("조작","걷기   %s\n뛰기   %s     (짧게 누르면 낮게, 길게 누르면 높게)\n발판에서 내려가기   아래를 누르고 뛰기\n휘두르기   %s     (위를 누르면 위로)\n찌르기   %s\n대시   %s\n살피기, 말 걸기   %s\n지도   Tab 또는 M\n멈춤   Esc 또는 P\n \n게임패드도 쓸 수 있다. A 뛰기, X 휘두르기, Y 찌르기, RB 대시, B 살피기\n자판 배치는 설정에서 바꾼다."%a)
+	if G.touch: await read("조작","왼쪽 아래를 밀면 그쪽으로 걷는다. 벽과 물에서는 위아래로도 움직인다.\n아래로 밀며 뛰면 발판에서 내려간다.\n위로 밀며 휘두르면 위를 친다.\n오른쪽 단추로 뛰고, 휘두르고, 찌르고, 대시하고, 살핀다.\n공중에서 아래로 밀며 휘두르면 아래를 찍고 튀어 오른다.\n불씨 단추를 누르고 있으면 몸이 낫고, 짧게 누르면 불씨를 던진다.\n오른쪽 위에 지도와 멈춤이 있다.\n \n글과 메뉴는 화면을 누르면 넘어간다."); return
+	var a:=["화살표","Z 또는 스페이스","X 또는 J","A 또는 V","C 또는 Shift","S","위 화살표, E, Enter"] if int(G.opt.keys)==0 else ["W A S D","스페이스 또는 Z","J 또는 X","K 또는 V","L 또는 Shift","I 또는 F","W, E, Enter"]
+	await read("조작","걷기   %s\n뛰기   %s     (짧게 누르면 낮게, 길게 누르면 높게)\n발판에서 내려가기   아래를 누르고 뛰기\n휘두르기   %s     (위를 누르면 위로, 공중에서 아래를 누르면 내려찍기)\n찌르기   %s\n대시   %s\n불씨   %s     (누르고 있으면 회복, 짧게 누르면 던지기)\n살피기, 말 걸기   %s\n지도   Tab 또는 M\n멈춤   Esc 또는 P\n \n게임패드도 쓸 수 있다. A 뛰기, X 휘두르기, Y 찌르기, RB 대시, LB 불씨, B 살피기\n자판 배치는 설정에서 바꾼다."%a)
 func pause_menu()->void:
 	G.m.pause(true); var s:=0
 	while true:
@@ -309,7 +309,7 @@ func credits(end:bool)->void:
 	cred=null
 # ---- 매 프레임
 func _process(dt:float)->void:
-	t+=dt; var m=G.m; var play:bool=m!=null and m.playing and m.pl!=null and not m.stage.visible; hud=move_toward(hud,1.0 if play and not m.busy and dlg==null else .0,dt*4); hurt_t=max(0.0,hurt_t-dt*1.8); coin_t=max(0.0,coin_t-dt); coin_v=lerp(coin_v,float(G.s.coins),min(1.0,dt*9))
+	t+=dt; var m=G.m; var play:bool=m!=null and m.playing and m.pl!=null and not m.stage.visible; hud=move_toward(hud,1.0 if play and not m.busy and dlg==null else .0,dt*4); hurt_t=max(0.0,hurt_t-dt*1.8); coin_t=max(0.0,coin_t-dt); em_t=max(0.0,em_t-dt); em_v=lerp(em_v,float(G.s.em),min(1.0,dt*8)); coin_v=lerp(coin_v,float(G.s.coins),min(1.0,dt*9))
 	if boss!=null: bossv=lerp(bossv,float(boss[1]),min(1.0,dt*6))
 	else: bossv=1.0
 	for i in range(toasts.size()-1,-1,-1): toasts[i][1]-=dt; if toasts[i][1]<=0: toasts.remove_at(i)
@@ -363,15 +363,27 @@ func _paint()->void:
 		if skh>0: cv.draw_arc(Vector2(W-44,34),9,-PI/2,-PI/2+TAU*minf(1.0,skh/.8),24,GOLD,2.6,true)
 	if hurt_t>0: for i in 4: cv.draw_rect(Rect2(i*7,i*7,W-i*14,H-i*14),Color(.8,.05,.08,hurt_t*.16*(4-i)/4),false,16)
 func _hud()->void:
-	var a:=hud; var n:int=G.s.maxhp
+	var a:=hud; var n:int=G.s.maxhp; var x0:=50.0
+	if G.flag("crowbar"): x0=104.0; _lamp(Vector2(50,52),a)
 	for i in n:
-		var p:=Vector2(50+i*33,48); var on:bool=i<G.s.hp; cv.draw_circle(p,13,Color(INK,.8*a)); cv.draw_arc(p,13,0,TAU,28,Color(.80,.84,.95,(.85 if on else .30)*a),1.6,true)
+		var p:=Vector2(x0+i*33,48); var on:bool=i<G.s.hp; cv.draw_circle(p,13,Color(INK,.8*a)); cv.draw_arc(p,13,0,TAU,28,Color(.80,.84,.95,(.85 if on else .30)*a),1.6,true)
 		if on:
 			var u:=1.0+.06*sin(t*3+i); var fl:PackedVector2Array=[]; for j in 13: var g:=j/12.0*TAU; fl.append(p+Vector2(sin(g)*6.2*(1.0-.5*max(0.0,cos(g))),-cos(g)*8.4*u+1.5))
 			cv.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(24,24),Vector2(48,48)),false,Color(1,.7,.35,.33*a)); cv.draw_colored_polygon(fl,Color(1,.84,.56,a) if G.s.hp>1 else Color(1,.45,.38,a*(.65+.35*sin(t*7))))
-	cv.draw_texture_rect(G.tex("props/coin.webp"),Rect2(22,60,56,56),false,Color(1,1,1,a)); tx(str(int(round(coin_v))),76,96,23,Color(GOLD if coin_t>0 else PALE,a),0,fb)
+	cv.draw_texture_rect(G.tex("props/coin.webp"),Rect2(x0-28,60,56,56),false,Color(1,1,1,a)); tx(str(int(round(coin_v))),x0+26,96,23,Color(GOLD if coin_t>0 else PALE,a),0,fb)
 	if goal_ and boss==null and not (G.m.chase and G.m.chase.on) and goal_t>0 and not (area and area[1]!=""):
 		var ga:=a*clampf(minf(goal_t,(7.0-goal_t)*2.0),0,1); tx(goal_[2],W-40,96 if G.touch else 50,19,Color(PALE,ga*.95),2); tx("할 일",W-40-f.get_string_size(goal_[2],0,-1,19).x-14,96 if G.touch else 50,16,Color(GOLD,ga),2)
+## 불씨를 담는 등. 셋으로 나뉜 눈금 하나가 한 번 쓸 만큼이다
+func _lamp(p:Vector2,a:float)->void:
+	var R:=23.0; var u:=clampf(em_v/99.0,0,1); var rdy:bool=G.s.em>=33; cv.draw_circle(p,R+3,Color(INK,.82*a))
+	if u>.005:
+		if rdy: cv.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(46,46),Vector2(92,92)),false,Color(1,.62,.28,(.30+.06*sin(t*3)+.3*em_t)*a))
+		var y:=R-2.0*R*u; var o:PackedVector2Array=[]; var th:=asin(clampf(y/R,-1,1))
+		for i in 25: var g:=lerpf(th,PI-th,i/24.0); o.append(p+Vector2(cos(g),sin(g))*(R-1.5))
+		if u<.97: for i in 7: var x:=lerpf(-cos(th),cos(th),(i+1)/8.0)*(R-1.5); o.append(p+Vector2(x,y+1.6*sin(t*4+i*1.1)))
+		if o.size()>3 and u>.02: cv.draw_colored_polygon(o,Color(1,.74,.40,.95*a) if rdy else Color(.72,.46,.30,.8*a))
+	for i in [1,2]: var yy:float=R-2.0*R*i/3.0; var w:=sqrt(R*R-yy*yy); for d in [-1,1]: cv.draw_line(p+Vector2(d*w,yy),p+Vector2(d*(w-6),yy),Color(.02,.024,.04,.9*a),1.6)
+	cv.draw_arc(p,R+1,0,TAU,40,Color(1,.86,.6,.95*a) if rdy else Color(.80,.84,.95,.6*a),1.8,true); cv.draw_line(p+Vector2(-8,-R-5),p+Vector2(8,-R-5),Color(.80,.84,.95,.7*a),2.0,true); cv.draw_arc(p+Vector2(0,-R-6),5,PI,TAU,12,Color(.80,.84,.95,.7*a),1.6,true)
 func _bossbar()->void:
 	var a:=hud; var w:=620.0; var x:=W/2-w/2; var y:=H-52.0; tx(boss[0],W/2,y-14,21,Color(PALE,a),1,fb); cv.draw_rect(Rect2(x-3,y-3,w+6,12),Color(INK,.85*a)); cv.draw_rect(Rect2(x,y,w*bossv,6),Color(1,1,1,.5*a)); cv.draw_rect(Rect2(x,y,w*boss[1],6),Color(.92,.36,.33,a) if not boss.size()>2 else Color(1,.86,.62,a)); cv.draw_line(Vector2(x-14,y+3),Vector2(x-3,y+3),Color(PALE,a),1.5); cv.draw_line(Vector2(x+w+3,y+3),Vector2(x+w+14,y+3),Color(PALE,a),1.5)
 func _area()->void:

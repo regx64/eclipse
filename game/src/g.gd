@@ -24,7 +24,7 @@ func tex(p:String)->Texture2D:
 	if not _tex.has(p): _tex[p]=load("res://art/"+p)
 	return _tex[p]
 func fresh()->Dictionary:
-	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},time=0.0,deaths=0,notes=[],ver=5}
+	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},em=0,time=0.0,deaths=0,notes=[],ver=5}
 func has(a:String)->bool: return (int(s.ab)&AB[a])!=0
 func ab_count()->int:
 	var n:=0
@@ -80,7 +80,7 @@ func peek(i:int):
 func load_slot(i:int)->bool:
 	var d=peek(i)
 	if d==null: return false
-	slot=i; s=fresh(); s.merge(d,true); s.ab=int(s.ab); s.coins=int(s.coins); s.hp=int(s.hp); s.maxhp=int(s.maxhp); s.atk=int(s.atk); _upgrade(); return true
+	slot=i; s=fresh(); s.merge(d,true); s.ab=int(s.ab); s.coins=int(s.coins); s.hp=int(s.hp); s.maxhp=int(s.maxhp); s.atk=int(s.atk); s.em=int(s.em); _upgrade(); return true
 func _upgrade()->void:
 	"""예전 판에서 저장한 게임: 땅 모양이 달라졌으니 그 방의 등불 앞에서 잇고, 떨어뜨린 동전은 돌려준다"""
 	if int(s.ver)>=5: return
@@ -97,14 +97,14 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="0.7판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="0.8판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
-	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},
-	{left=[KEY_A,KEY_LEFT],right=[KEY_D,KEY_RIGHT],up=[KEY_W,KEY_UP],down=[KEY_S,KEY_DOWN],jump=[KEY_SPACE,KEY_Z],swing=[KEY_J,KEY_X],thrust=[KEY_K,KEY_V],dodge=[KEY_L,KEY_SHIFT,KEY_C],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]}]
-const KNAMES:=[{jump="Z",swing="X",thrust="A",dodge="C",use="위 화살표",map="Tab",pause="Esc",up="위",down="아래"},{jump="스페이스",swing="J",thrust="K",dodge="L",use="W",map="Tab",pause="Esc",up="W",down="S"}]
+	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],heal=[KEY_S,KEY_D,KEY_Q],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},
+	{left=[KEY_A,KEY_LEFT],right=[KEY_D,KEY_RIGHT],up=[KEY_W,KEY_UP],down=[KEY_S,KEY_DOWN],jump=[KEY_SPACE,KEY_Z],swing=[KEY_J,KEY_X],thrust=[KEY_K,KEY_V],dodge=[KEY_L,KEY_SHIFT,KEY_C],heal=[KEY_I,KEY_F,KEY_Q],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]}]
+const KNAMES:=[{jump="Z",swing="X",thrust="A",dodge="C",heal="S",use="위 화살표",map="Tab",pause="Esc",up="위",down="아래"},{jump="스페이스",swing="J",thrust="K",dodge="L",heal="I",use="W",map="Tab",pause="Esc",up="W",down="S"}]
 var KEYS:Dictionary=KSET[0]; var KNAME:Dictionary=KNAMES[0]
-const PAD:={jump=JOY_BUTTON_A,swing=JOY_BUTTON_X,thrust=JOY_BUTTON_Y,dodge=JOY_BUTTON_RIGHT_SHOULDER,use=JOY_BUTTON_B,map=JOY_BUTTON_BACK,pause=JOY_BUTTON_START,left=JOY_BUTTON_DPAD_LEFT,right=JOY_BUTTON_DPAD_RIGHT,up=JOY_BUTTON_DPAD_UP,down=JOY_BUTTON_DPAD_DOWN}
+const PAD:={jump=JOY_BUTTON_A,swing=JOY_BUTTON_X,thrust=JOY_BUTTON_Y,dodge=JOY_BUTTON_RIGHT_SHOULDER,heal=JOY_BUTTON_LEFT_SHOULDER,use=JOY_BUTTON_B,map=JOY_BUTTON_BACK,pause=JOY_BUTTON_START,left=JOY_BUTTON_DPAD_LEFT,right=JOY_BUTTON_DPAD_RIGHT,up=JOY_BUTTON_DPAD_UP,down=JOY_BUTTON_DPAD_DOWN}
 func _input_map()->void:
 	KEYS=KSET[int(opt.keys)]; KNAME=KNAMES[int(opt.keys)]
 	for a in KEYS:
@@ -114,7 +114,7 @@ func _input_map()->void:
 		var b:=InputEventJoypadButton.new(); b.button_index=PAD[a]; InputMap.action_add_event(a,b)
 	for q in [["left",JOY_AXIS_LEFT_X,-1.0],["right",JOY_AXIS_LEFT_X,1.0],["up",JOY_AXIS_LEFT_Y,-1.0],["down",JOY_AXIS_LEFT_Y,1.0]]:
 		var m:=InputEventJoypadMotion.new(); m.axis=q[1]; m.axis_value=q[2]; InputMap.action_add_event(q[0],m)
-const KTOUCH:={jump="뛰기 단추",swing="휘두르기 단추",thrust="찌르기 단추",dodge="대시 단추",use="살피기 단추",map="지도 단추",pause="멈춤 단추",up="위",down="아래"}
+const KTOUCH:={jump="뛰기 단추",swing="휘두르기 단추",thrust="찌르기 단추",dodge="대시 단추",heal="불씨 단추",use="살피기 단추",map="지도 단추",pause="멈춤 단추",up="위",down="아래"}
 var touch:=false   # 마지막 조작이 손가락이었나
 func keys(t:String)->String: return t.replace("{dodge} 키로","{dodge}로").format(KTOUCH) if touch else t.format(KNAME)
 func hash2(x:int,y:int)->int:

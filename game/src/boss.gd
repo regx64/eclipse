@@ -1,7 +1,7 @@
 class_name Boss extends Body
 ## 보스 넷. 공격 하나하나를 순서대로 적은 '생각' 함수(brain)로 움직인다. 붉은 달은 final.gd 에 있다.
 signal tock
-const HP:={lamplighter=250.0,foreman=390.0,ferryman=390.0,mother=520.0}
+const HP:={lamplighter=250.0,foreman=440.0,ferryman=440.0,mother=600.0}
 const NAME:={lamplighter="등불을 켜던 사람",foreman="공장장",ferryman="뱃사공",mother="정연"}
 var k:=""; var hp:=1.0; var mx:=1.0; var rig:Rig; var dir:=-1; var A:=0.0; var B:=0.0; var F:=0.0; var on:=false; var dead:=false; var cd:=0.0; var act:=""; var q:=0.0; var ql:=1.0; var fl:=0.0; var sp:=0.0; var hot:=0.0; var hits:=[]; var gone:=false; var shield:=false; var grav:=1.0; var seq:=0; var poise:=0.0; var hd:=0.0; var fence:Fence
 const TALL:={lamplighter=205.0,foreman=230.0,ferryman=195.0,mother=165.0}      # 그림이 있는 데까지 맞는다

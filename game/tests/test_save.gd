@@ -13,7 +13,7 @@ func _ready()->void:
 			if e.t=="save":
 				n+=1
 				if id=="L09": lamp=e
-	ck("저장 등불 17곳 (잰 값 %d)"%n,n==17)
+	ck("저장 등불 18곳 (잰 값 %d)"%n,n==18)
 	if lamp==null:
 		for id in G.rooms:
 			for e in G.rooms[id].ents:

@@ -77,6 +77,9 @@ def S():
     yield 'crack',add(*[at(bp(nz(.14),600,6000)*ev(.14,.001,35),s) for s in(0,.05,.13,.2)],sn(.5,60,35)*ev(.5,.002,8))
     yield 'dial',add(bell(.3,360,k=14)*.35,bp(nz(.1),400,2400)*ev(.1,.002,40)*.6)
     yield 'die',add(sn(1.6,180,40)*ev(1.6,.01,2.6)*.8,lp(nz(1.6),420)*ev(1.6,.05,3))
+    # 0.8판부터 더한 것. 앞의 소리가 달라지지 않게 늘 끝에 붙인다
+    yield 'focus',add(sn(.95,150,420)*np.minimum(1,t(.95)/.5)*np.minimum(1,(.95-t(.95))/.12)*.35,lp(nz(.95),1500)*np.linspace(.1,1,int(R*.95))**2*.8)
+    yield 'bolt',add(lp(nz(.55),2200)*ev(.55,.006,8)*1.4,sn(.4,340,90)*ev(.4,.003,11)*.7,at(bp(nz(.3),900,5000)*ev(.3,.03,12)*.5,.02))
 if __name__=='__main__':
     for k,x in S(): x=x/np.abs(x).max()*.8; x[-200:]*=np.linspace(1,0,200); wavfile.write(f'{A}/sfx/{k}.wav',R,(x*32767).astype(np.int16))
     if len(sys.argv)>1: SRC=sys.argv[1]; ThreadPool(4).map(cut,M); rights()

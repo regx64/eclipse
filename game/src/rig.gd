@@ -84,7 +84,7 @@ func _gait(dt:float,sp:float)->void:
 			_plant(n,S*(1.0-2.0*u/f)); if i!=int(up0): up0=i; step=true
 		else: var w:=(u-f)/(1.0-f); _plant(n,-S*cos(PI*w),H*sin(PI*w)*(1.25-.5*w),1.0*v*sin(PI*minf(w*1.5,1.0))-.30*v*maxf(0.0,w-.7)/.3)
 # ---- 자세가 바뀔 때 앞 자세에서 이어 간다
-const MIX:={"swing":.04,"up":.04,"thrust":.05,"dodge":.05,"dash":.04,"hurt":.03,"air":.07,"walk":.09,"kneel":.10,"land":.03,"hit":.04}
+const MIX:={"swing":.04,"up":.04,"thrust":.05,"pogo":.03,"cast":.04,"focus":.12,"dodge":.05,"dash":.04,"hurt":.03,"air":.07,"walk":.09,"kneel":.10,"land":.03,"hit":.04}
 var key:=""; var mt:=1.0; var md:=.08; var was:=[{},{},{}]; var now:=[{},{},{}]
 func _mix(dt:float,k:String)->void:
 	if k!=key: was=now; md=.30 if key=="kneel" or key=="sit" else MIX.get(k,.11) if key!="" else 0.0; key=k; mt=0.0
@@ -123,6 +123,13 @@ func walk(dt:float,sp:float,air:=false,vy:=0.0,act:="",k:=0.0)->void:
 			var g:=0.0 if q<.24 else ease((q-.24)/.16,.35) if q<.40 else 1.0 if q<.68 else 1.0-(q-.68)/.32*.45
 			var h:=clampf(q/.24,0.0,1.0)*(1.0-g); r("armF",lerpf(-.35,-1.74,g)+.55*h); r("armB",lerpf(0.0,1.0,g)-.6*h); r("body",.26*g-.10*h); r("head",-.22*g); r("flap",.7*g); r("flap_t",.7*g); _grip(6.0*g-10.0*h)
 			if still: _hip(U*(12.0*g-5.0*h),by+U*(6.0*g+4.0*h)); _plant("legF",U*lerpf(7.0,24.0,g)); _plant("legB",U*-14.0,0.0,.7*g)
+		"pogo":    # 다리를 접고 아래를 쓸어 찍는다
+			var a:float=lerpf(-1.2,-1.7,q/.16) if q<.16 else lerpf(-1.7,.75,ease((q-.16)/.42,.5)) if q<.58 else .75-.3*(q-.58)
+			var g:=clampf((q-.1)/.35,0.0,1.0); r("armF",a); r("armB",lerpf(-.4,1.1,g)); r("body",.10+.16*g); r("head",.22*g); r("flap",-.6*g); r("flap_t",-.6*g); _leg("legF",-1.25,1.05,.5); _leg("legB",-.55,1.45,1.0); _grip()
+		"cast":
+			var g:=ease(clampf(q/.35,0.0,1.0),.4)*(1.0-.6*clampf((q-.6)/.4,0.0,1.0)); r("armB",-1.62*g); r("armF",.7*g); r("body",-.14*g); r("head",-.08*g); r("flap",.6*g); r("flap_t",.6*g)
+			if still: _hip(-U*3.0*g,by+U*3.0*g); _plant("legF",U*13.0); _plant("legB",U*-11.0)
+		"focus": var c:=sin(t*11.0)*.02; _hip(0,U*8.0*q); r("body",.20*q+c); r("armF",-.75*q); r("armB",-.85*q); r("head",.34*q); r("flap",-.2*q); r("flap_t",-.2*q); _plant("legF",U*9.0); _plant("legB",U*-9.0)
 		"wind": var e:=ease(q,.4); r("armF",lerp(0.0,-1.9,e)); r("armB",lerp(0.0,-1.0,e)); r("body",-.16*q); r("head",-.1*q); if still: _hip(-U*2.0*q,by+U*2.5*q); _plant("legF",U*8.0); _plant("legB",U*-10.0)
 		# 준비 동작은 공격마다 다르다. 무엇이 올지 몸을 보고 안다
 		"w_sweep": var e:=ease(q,.35); r("armF",-1.35*e); r("armB",.6*e); r("body",-.24*e); r("head",.12*e); if still: _hip(-U*4.0*e,by+U*3.0*e); _plant("legF",U*11.0); _plant("legB",U*-13.0)      # 뒤로 크게 당긴다: 가로로 휩쓴다

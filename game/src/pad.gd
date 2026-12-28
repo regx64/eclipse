@@ -1,6 +1,6 @@
 class_name Pad extends CanvasLayer
 ## 손가락으로 할 때 나오는 화면 단추. 왼쪽은 방향, 오른쪽은 동작.
-const B:={jump=[Vector2(1165,600),62.0,"뛰기"],swing=[Vector2(1020,642),54.0,"휘두르기"],thrust=[Vector2(1045,512),50.0,"찌르기"],dodge=[Vector2(1185,455),50.0,"대시"],use=[Vector2(890,612),50.0,"살피기"],map=[Vector2(1140,50),36.0,"지도"],pause=[Vector2(1228,50),36.0,"멈춤"]}
+const B:={jump=[Vector2(1165,600),62.0,"뛰기"],swing=[Vector2(1020,642),54.0,"휘두르기"],thrust=[Vector2(1045,512),50.0,"찌르기"],dodge=[Vector2(1185,455),50.0,"대시"],heal=[Vector2(1072,392),44.0,"불씨"],use=[Vector2(890,612),50.0,"살피기"],map=[Vector2(1140,50),36.0,"지도"],pause=[Vector2(1228,50),36.0,"멈춤"]}
 const HOME:=Vector2(175,565); const DIRS:=["left","right","up","down"]
 var cv:Control; var at:={}; var held:={}; var sid:=-1; var org:=HOME; var dir:=Vector2.ZERO; var a:=0.0
 func _ready()->void:

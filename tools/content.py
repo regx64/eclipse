@@ -72,6 +72,7 @@ def fill(s):
     cx,cy=s.W//2,s.H//2
     if s.id in MARK:
         k,x,y=MARK[s.id]; x,y=(s.ox+62,s.oy+57) if s.id=='V01' else (x,y); put('save' if k=='save' else 'station',(x-s.ox,y-s.oy),6 if k=='save' else 12)
+    if s.id=='M03': e=[e for e in s.ex if e['to']=='M01'][0]; put('save',(e['in'][0],e['in'][1]),6)      # 마지막 싸움 바로 앞
     if s.id in ABIL:
         m=RAW['marks'][ABIL[s.id]][0]; put('ability',(m[1]-s.ox,m[2]-s.oy),6,k=ABIL[s.id])
     if s.id=='V01': put('home',(74,57),6); put('ritetable',(84,57),6)

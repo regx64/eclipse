@@ -205,7 +205,7 @@ func rest(e:Ent)->void:
 func on_death()->void:
 	busy=true; G.s.deaths+=1
 	if G.s.coins>0: G.s.lost={room=room.id,x=pl.safe.x,y=pl.safe.y,coins=G.s.coins}; G.s.coins=0
-	G.save(); Snd.music("",1.2); var me=pl; await wait(1.5); await fade_to(1.0,.8); await wait(.4)
+	G.s.em=0; G.save(); Snd.music("",1.2); var me=pl; await wait(1.5); await fade_to(1.0,.8); await wait(.4)
 	if not playing or pl!=me: return      # 그 사이 첫 화면으로 나갔다
 	slain={}; G.s.hp=G.s.maxhp; busy=false; await enter(G.s.room,null)
 	if G.s.lost.has("coins") and G.s.lost.coins>0: ui.hint("동전 %d개를 떨어뜨렸다. 지도에 푸른빛으로 표시된 자리에서 되찾는다."%int(G.s.lost.coins),7.0)

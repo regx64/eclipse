@@ -101,7 +101,7 @@ func talk(e:Ent)->void:
 			else: await play("11",1)
 	end()
 func scene3(e:Ent)->void:
-	begin(); e.rig.turn(-1); await meet(e); await play("3",0,{7:func(): await pose(e,"give",1.0); snd("clank",.5,.8); G.set_flag("crowbar"); m.pl.dress(),9:func(): await pose(m.pl,"kneel",.1); snd("thrust",.4); await w(.5)}); end(); G.save(); m.ui.hint("쇠지렛대를 얻었다.   휘두르기  {swing}      찌르기  {thrust}",9.0)
+	begin(); e.rig.turn(-1); await meet(e); await play("3",0,{7:func(): await pose(e,"give",1.0); snd("clank",.5,.8); G.set_flag("crowbar"); m.pl.dress(),9:func(): await pose(m.pl,"kneel",.1); snd("thrust",.4); await w(.5)}); end(); G.save(); m.ui.hint("쇠지렛대를 얻었다.   휘두르기  {swing}      찌르기  {thrust}\n공중에서 {down}를 누른 채 휘두르면 아래를 찍고 튀어 오른다. 가시도 찍을 수 있다.",12.0)
 func collapse(e:Ent)->void:
 	begin(); m.shake(6); snd("crack"); await w(.7); m.shake(10); snd("crash"); m.fx.burst(e.position,30,Color(.12,.13,.2),280,"rock",1.0,80); e.dr.shut=false; m.room.refresh(); var s=e.get_meta("slab"); var tw:=create_tween().set_parallel(); tw.tween_property(s,"position:y",700.0,1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_property(s,"rotation",.5,1.1); G.set_flag("fell"); await w(.3); m.busy=false
 func scene4(e:Ent)->void:
@@ -247,7 +247,7 @@ func boss_down(b)->void:
 		for i in 14: m.fx.burst(b.mid(),4,Color(.8,.84,1),120,"motes",1.8,50); b.modulate.a=1.0-i/14.0; await w(.09)
 		b.queue_free(); m.boss=null
 	m.pl.heal(99); G.save(); end(); Snd.music(m.music_for())
-	if b.k=="lamplighter": m.ui.hint("이수에게 알려 줘야 한다.",6.0)
+	if b.k=="lamplighter": m.ui.hint("등불지기의 불이 옮겨 붙었다.   {heal}를 짧게 누르면 불씨를 던진다.\n이수에게 알려 줘야 한다.",10.0)
 func _mother(b)->void:
 	await walk_to(b.position.x+(96 if m.pl.position.x>b.position.x else -96),3.0); face(b.position.x); m.focus=(b.position+m.pl.position)*.5-Vector2(0,30); m.czt=1.25; m.pl.pose="kneel"; m.pl.pk=0; await w(1.0)
 	await play("13",1,{1:func():
@@ -288,4 +288,5 @@ func engine(e:Ent)->void:
 ## 마지막 싸움이 끝나면 여기로 온다
 func finale()->void:
 	begin(); await play("17",1,{4:func(): await m.boss.shatter(),7:func(): await m.fade_to_white(2.2)},4)
-	G.set_flag("ended"); var keep:Dictionary=G.s.flags.duplicate(); keep.erase("moonbound"); G.s.flags=keep; G.save(); m.playing=false; Snd.music("ending",3.0); m.clear_room(); await m.stage.scene18(self); await m.fade_to(1.0,2.0); m.stage.clear(); await m.ui.credits(true); m.title()
+	G.set_flag("ended"); var keep:Dictionary=G.s.flags.duplicate(); keep.erase("moonbound"); G.s.flags=keep; if G.rooms[G.s.room].region=="moon": G.s.room="O05"; G.s.x=0.0; G.s.y=0.0      # 달에서 쉬었어도 다시 이을 때는 천문대에서
+	G.save(); m.playing=false; Snd.music("ending",3.0); m.clear_room(); await m.stage.scene18(self); await m.fade_to(1.0,2.0); m.stage.clear(); await m.ui.credits(true); m.title()

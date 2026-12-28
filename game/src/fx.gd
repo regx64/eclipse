@@ -1,12 +1,12 @@
 class_name Fx extends Node2D
 ## 입자, 베기 자국, 떨어진 동전, 날아가는 것(탄), 바닥 불
-var P:=[]; var arcs:=[]; var coins:=[]; var shots:=[]; var add_:Node2D
+var P:=[]; var arcs:=[]; var coins:=[]; var shots:=[]; var mine:=[]; var add_:Node2D
 func _ready()->void:
 	z_index=20; add_=Node2D.new(); add_child(add_); var m:=CanvasItemMaterial.new(); m.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD; add_.material=m; add_.draw.connect(_draw_add)
 func clear()->void:
 	# 아직 날아오던 동전은 방을 나가도 잃지 않는다
 	for q in coins: G.s.coins+=q.n
-	P=[]; arcs=[]; coins=[]; shots=[]
+	P=[]; arcs=[]; coins=[]; shots=[]; mine=[]
 func burst(at:Vector2,n:int,c:Color,sp:=150.0,kind:="dot",life:=.6,up:=0.0)->void:
 	if P.size()>420: return
 	for i in n:
@@ -25,7 +25,10 @@ func _process(dt:float)->void:
 		if q.k=="rock": q.v.y+=760*dt
 		if q.k=="fire" or q.k=="motes": q.v.y-=60*dt
 		if q.t<=0: P.remove_at(i)
-	for i in range(arcs.size()-1,-1,-1): arcs[i].t+=dt; if arcs[i].t>arcs[i].get("l",.17): arcs.remove_at(i)
+	for i in range(arcs.size()-1,-1,-1):
+		arcs[i].t+=dt
+		if arcs[i].has("by") and is_instance_valid(arcs[i].by): arcs[i].p=arcs[i].by.position+arcs[i].o
+		if arcs[i].t>arcs[i].get("l",.17): arcs.remove_at(i)
 	var m=G.m; var rm=m.room; var pl=m.pl
 	if rm and pl:
 		var mg:float=230.0 if G.s.shop.has("magnet") else 74.0
@@ -39,7 +42,7 @@ func _process(dt:float)->void:
 				elif rm.f(int(n.x/24),int((n.y-5)/24))&1 and q.v.y<0: q.v.y=0; n.y=q.p.y
 				q.p=n
 			if q.t>.3 and to.length()<30 and not pl.dead: G.s.coins+=q.n; Snd.play("coin",.45,1.0,.12); burst(q.p,3,Color(1,.86,.5),70,"spark",.3); m.ui.coin_t=1.0; coins.remove_at(i)
-		_shots(dt,rm,pl)
+		_shots(dt,rm,pl); _mine(dt,rm)
 	queue_redraw(); add_.queue_redraw()
 func _shots(dt:float,rm,pl)->void:
 	var pb:Rect2=pl.box().grow(-5)
@@ -59,10 +62,20 @@ func _shots(dt:float,rm,pl)->void:
 			if q.get("ignite",false) and q.v.y>0: shot(Vector2(q.p.x,floor(q.p.y/24)*24),Vector2.ZERO,"fire",2.4,0,20)
 		if q.hit and hb.intersects(pb) and pl.hurt(1,sign(pl.position.x-q.p.x) if absf(pl.position.x-q.p.x)>2 else -pl.face): dead=dead or not q.k in["fire","steam","thorn","beam","wave"]
 		if dead: shots.remove_at(i)
-func parry(r:Rect2)->void:
+func parry(r:Rect2)->int:
 	"""휘두르기로 작은 탄을 쳐서 없앤다"""
+	var n:=0
 	for i in range(shots.size()-1,-1,-1):
-		var q=shots[i]; if q.k in["ember","coal","ink","spark","rock"] and r.has_point(q.p): burst(q.p,7,Color(1,.86,.6),200,"spark",.35); Snd.play("clank",.5,1.3); shots.remove_at(i)
+		var q=shots[i]; if q.k in["ember","coal","ink","spark","rock"] and r.has_point(q.p): burst(q.p,7,Color(1,.86,.6),200,"spark",.35); Snd.play("clank",.5,1.3); shots.remove_at(i); n+=1
+	return n
+## 내가 던진 불씨
+func bolt(at:Vector2,d:int,dmg:float)->void: mine.append({p=at,d=d,dmg=dmg,t=.75,hit={}})
+func _mine(dt:float,rm)->void:
+	for i in range(mine.size()-1,-1,-1):
+		var q=mine[i]; q.t-=dt; q.p.x+=q.d*860.0*dt; var hb:=Rect2(q.p-Vector2(30,20),Vector2(60,40)); burst(q.p-Vector2(q.d*18,randf_range(-10,10)),1,Color(1,.6,.24),50,"fire",.45,20)
+		for e in rm.foes.get_children(): if e.has_method("struck") and not q.hit.has(e) and e.hitbox().intersects(hb): q.hit[e]=1; if e.struck(q.dmg,q.d,"fire"): burst(q.p,14,Color(1,.7,.35),240,"spark",.4); G.m.stop(.04)
+		parry(hb)
+		if q.t<=0 or rm.f(int(q.p.x/24),int(q.p.y/24))&1: burst(q.p,16,Color(1,.66,.3),220,"spark",.45); Snd.play("fire",.5,1.3); mine.remove_at(i)
 func _draw()->void:
 	for q in P:
 		var a:float=clamp(q.t/q.l,0,1); var c:=Color(q.c.r,q.c.g,q.c.b,q.c.a*a)
@@ -97,6 +110,7 @@ func _draw_add()->void:
 	for q in P:
 		if q.k in["spark","fire","motes"]: var a:float=clamp(q.t/q.l,0,1); _gl(q.p,q.r*(3.4 if q.k!="fire" else 5.0)*(.5+a*.5),Color(q.c.r,q.c.g,q.c.b,a))
 	for q in coins: _gl(q.p,17,Color(1,.8,.4,.3))
+	for q in mine: var u:=minf(1.0,q.t*5.0); _gl(q.p,86,Color(1,.45,.16,.55*u)); _gl(q.p,40,Color(1,.72,.34,.95*u)); _gl(q.p+Vector2(q.d*8,0),19,Color(1,1,.86,u)); for j in 4: _gl(q.p-Vector2(q.d*(16+j*15),sin(q.t*40+j)*4),30-j*5,Color(1,.5,.2,(.6-j*.12)*u))
 	for q in shots:
 		match q.k:
 			"ember": _gl(q.p,q.r*3.6,Color(1,.55,.2,.9)); _gl(q.p,q.r*1.5,Color(1,.95,.7,1))
