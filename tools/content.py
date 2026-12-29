@@ -22,7 +22,11 @@ REWARD=dict(V14='c_wick',L07='c_shell',L03='c_wrist',L29='c_sulfur',F25='c_lead'
 # 눈으로만, 허파로만 열리는 방
 VAULT=dict(L24=('eye','glass'),F19=('eye','c_glasses'),R06=('eye','hp'),O04=('eye','glass'),A04=('eye','knot'),F24=('gas','hp'),L25=('gas','glass'),W12=('gas','atk'),A02=('gas','c_ash'),R15=('gas','knot'))
 FOES=dict(village=['neighbor','roofbird'],lantern=['wick','moth','drunk'],factory=['stoker','gauge','moth'],rail=['conductor','runner'],water=['drowned','eel'],observatory=['watcher','clerk'],altar=['mourner','guard'],moon=['redone','redbat'])
-FLY={'roofbird','moth','watcher','redbat'}
+# 1.0판에 더한 적. 원래 적의 자리 셋 중 하나를 바꿔 앉힌다(자리와 다른 물건은 그대로 둔다)
+NEWFOE=dict(village='scare',lantern='parasol',factory='hopper',rail='sigman',water='bloat',observatory='starrer',altar='bellman',moon='split')
+FLY={'roofbird','moth','watcher','redbat','bloat'}
+# 중간 보스: 방 -> (이름, 바닥 왼쪽 칸, 오른쪽 칸, 발 높이)
+MIDS=dict(R05=('station',34,62,30),O15=('astron',32,68,50),A11=('warden',124,162,105))
 QUIET={'V01','V03','V10','V15','V16','L09','L06','R03','R01','O01','O02','W16','M02','M01','M04','L23','F23','W15','A12'}
 ASCENT=['A12','A10','A06','A02','L27','L22','L21','L20','L15','L14','L09','V16','V15','V13','V14','O19','O13','O12','O05','O06','O02','O01']
 def k15(s): return s.g&15
@@ -78,7 +82,7 @@ def roomy(s):
     ek=[tuple(e[k][:2]) for e in s.ex for k in('spawn','in')]
     return len(holes(s,o,lambda x,y:all(abs(x-a)+abs(y-b)>=5 for a,b in ek),np.random.RandomState(0)))>2
 def fill(s):
-    r=np.random.RandomState(IDX[s.id]*7+3); s.ents=[]; s.props=[]; s.asc=[]; used=[]
+    r=np.random.RandomState(IDX[s.id]*7+3); s.ents=[]; s.props=[]; s.asc=[]; used=[]; r2=np.random.RandomState(IDX[s.id]*13+5)
     ex=s.ex[0]; o=s.reach(ex,s.ab)
     for e in s.ex[1:]: o=o|s.reach(e,s.ab)
     ek=[(e['spawn'][0],e['spawn'][1]) for e in s.ex]+[(e['in'][0],e['in'][1]) for e in s.ex]
@@ -114,6 +118,8 @@ def fill(s):
     if s.id in SHOP: put('shop',None,12,9)
     if s.id=='A12': a,b=s.ar; s.ents.append(dict(t='cage',x=a+5,y=s.floor-1))
     if hasattr(s,'ar') and hasattr(s,'floor'): s.ents.append(dict(t='boss',k=dict(L23='lamplighter',F23='foreman',W15='ferryman',A12='mother',M01='moon')[s.id],x=(s.ar[0]+s.ar[1])//2,y=int(s.floor-1),a=s.ar[0],b=s.ar[1]))
+    if s.id in MIDS:
+        k,a,b,y=MIDS[s.id]; s.ents.append(dict(t='boss',k=k,x=(a+b)//2,y=y,a=a,b=b)); used+=[(x,y) for x in range(a,b,4)]
     if s.id=='R01': s.ents.append(dict(t='chase',x=s.W-20,y=s.floor-1,f=int(s.floor)))
     if s.id=='A07': 
         e=[e for e in s.ex if e['to']=='F20'][0]; xs=np.where((k15(s)==DOOR).any(0))[0]; ys=np.where((k15(s)==DOOR).any(1))[0]
@@ -141,6 +147,7 @@ def fill(s):
                 ys,xs=np.where(wat&np.roll(wat,3,0)&np.roll(wat,-3,0)); 
                 if len(xs): j=r.randint(len(xs)); s.ents.append(dict(t='foe',k='eel',x=int(xs[j]),y=int(ys[j])))
                 continue
+            if r2.rand()<.36: k=NEWFOE[s.reg]
             c=[(a,b,y) for a,b,y in spots(s,o,8,6)]; r.shuffle(c)
             for a,b,y in c:
                 x=int(r.randint(a+3,b-3)); 
@@ -151,8 +158,10 @@ def fill(s):
             if not c: break
             a,b,y=c[r.randint(len(c))]; x=int(r.randint(a+1,max(a+2,b-1)))
             if far(x,y,5) and far(x,y,8,ek): s.ents.append(dict(t='jar',x=x,y=int(y))); used.append((x,y))
+    if s.id in MIDS: a,b,y=MIDS[s.id][1:]; s.ents=[e for e in s.ents if e['t']!='foe' or not(a-14<e['x']<b+14 and abs(e['y']-y)<14)]
     # 막다른 공간에는 반드시 볼 것이 있다: 가까이에 아무것도 없으면 동전 항아리
     for x,y in getattr(s,'dead',[]):
+        if s.id in MIDS and MIDS[s.id][1]<=x<=MIDS[s.id][2] and abs(y-MIDS[s.id][3])<6: continue
         if all(abs(q['x']-x)+abs(q['y']-y)>22 for q in s.ents if q['t'] not in('foe','jar')): put('secret',(x,y),4,5,4,True,10,k='coin',gate='')
     # 등반 때 달라지는 것: 붉은 뿌리와 다른 적
     if s.id in ASCENT and s.id not in('A12','O01','V01'):
@@ -164,7 +173,7 @@ def fill(s):
                     if ok: s.asc.append(dict(t='roots',x=int(x),y=int(y),w=int(w)))
         for i in range(int(np.clip(s.R['area']/2300,1,4))):
             c=spots(s,o,8,6)
-            if c: a,b,y=c[r.randint(len(c))]; s.asc.append(dict(t='foe',k=['redone','redbat'][r.randint(2)],x=int((a+b)//2),y=int(y)))
+            if c: a,b,y=c[r.randint(len(c))]; s.asc.append(dict(t='foe',k=['redone','redbat','split'][r.randint(2) if r2.rand()>.25 else (r.randint(2),2)[1]],x=int((a+b)//2),y=int(y)))
     # 소품
     big=[n for n,v in PROPS.items() if v['big'] and s.reg in v['regs']]; sm={a:[n for n,v in PROPS.items() if not v['big'] and s.reg in v['regs'] and v['anchor']==a] for a in('floor','ceil','wall')}
     sm['floor']+=['crate']; S=spots(s,np.full_like(s.g,2),3,5); nb=0; r.shuffle(S); occ=[]

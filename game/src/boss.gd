@@ -1,14 +1,16 @@
 class_name Boss extends Body
 ## 보스 넷. 공격 하나하나를 순서대로 적은 '생각' 함수(brain)로 움직인다. 붉은 달은 final.gd 에 있다.
 signal tock
-const HP:={lamplighter=250.0,foreman=440.0,ferryman=440.0,mother=600.0}
-const NAME:={lamplighter="등불을 켜던 사람",foreman="공장장",ferryman="뱃사공",mother="정연"}
+const HP:={lamplighter=250.0,foreman=440.0,ferryman=440.0,mother=600.0,station=230.0,astron=270.0,warden=340.0}
+const NAME:={lamplighter="등불을 켜던 사람",foreman="공장장",ferryman="뱃사공",mother="정연",station="역장",astron="별을 세던 사람",warden="빗장지기"}
+## 중간 보스: 이기면 내놓는 부적과 동전. 이야기에는 끼어들지 않는다
+const MID:={station=["whistle",90],astron=["star",110],warden=["bar",130]}
 var k:=""; var hp:=1.0; var mx:=1.0; var rig:Rig; var dir:=-1; var A:=0.0; var B:=0.0; var F:=0.0; var on:=false; var dead:=false; var cd:=0.0; var act:=""; var q:=0.0; var ql:=1.0; var fl:=0.0; var sp:=0.0; var hot:=0.0; var hits:=[]; var gone:=false; var shield:=false; var grav:=1.0; var seq:=0; var poise:=0.0; var hd:=0.0; var fence:Fence
-const TALL:={lamplighter=205.0,foreman=230.0,ferryman=195.0,mother=165.0}      # 그림이 있는 데까지 맞는다
+const TALL:={lamplighter=205.0,foreman=230.0,ferryman=195.0,mother=165.0,station=165.0,astron=175.0,warden=170.0}      # 그림이 있는 데까지 맞는다
 const SPAN:=27*24.0
 func setup(e:Dictionary,rm)->void:
 	k=e.k; room=rm; mx=HP[k]; hp=mx; A=(e.a+1)*24.0+30; B=(e.b)*24.0-30; F=(e.y+1)*24.0; position=Vector2((e.x+1)*24.0,F); hw=34; ht=132
-	rig=Rig.make(k,{lamplighter=.92,foreman=.95,ferryman=.98,mother=1.12}[k]); add_child(rig)
+	rig=Rig.make(k,{lamplighter=.92,foreman=.95,ferryman=.98,mother=1.12,station=1.62,astron=1.62,warden=1.66}[k]); add_child(rig)
 	if k=="mother": position.x=(e.a+15)*24.0; hw=62; ht=120; dir=1; B=minf(B,A+SPAN*2)
 	else: A=maxf(A,position.x-SPAN); B=minf(B,position.x+SPAN)      # 한 화면 남짓한 데서 싸운다
 	if k=="foreman": hw=48
@@ -53,7 +55,8 @@ func wind(a:String,t:float)->void:
 func hurtful(t:float,off:Vector2,size:Vector2)->void: hits.append([t,off,size])
 func struck(d:float,dr:int,_how:String)->bool:
 	if dead or not on or gone or G.m.pl.dead: return false
-	hp-=d; poise+=d; hd=dr; fl=1.0; Snd.play("hit",.8,.85); G.m.fx.burst(mid()+Vector2(-dir*10,0),12,Color(.05,.05,.08),260,"dot",.55); G.m.fx.burst(mid(),5,G.TINT[room.region],190,"spark",.3); G.m.ui.boss=[NAME[k],max(0.0,hp/mx)]
+	hp-=d; poise+=d; hd=dr; fl=1.0; Snd.play("hit",.8,.85); if k in MID: Snd.play("h_"+k,.7,.85)
+	G.m.fx.burst(mid()+Vector2(-dir*10,0),12,Color(.05,.05,.08),260,"dot",.55); G.m.fx.burst(mid(),5,G.TINT[room.region],190,"spark",.3); G.m.ui.boss=[NAME[k],max(0.0,hp/mx)]
 	if hp<=0:
 		if fence: fence.off=true
 		ledges(true)
@@ -87,8 +90,8 @@ func walk_to(r:float,v:float,mxt:float)->void:
 func brain()->void:
 	await tick(.6); var last:=""
 	while not dead:
-		var o:Array={lamplighter=["sweep","throw","lunge","sweep"],foreman=["slam","spit","charge","vents"],ferryman=["swing","wave","dive","swing"],mother=["swipe","pounce","roar","swipe"]}[k].duplicate()
-		if hp<mx*.55: o.append({lamplighter="rain",foreman="slam2",ferryman="surge",mother="frenzy"}[k])
+		var o:Array={lamplighter=["sweep","throw","lunge","sweep"],foreman=["slam","spit","charge","vents"],ferryman=["swing","wave","dive","swing"],mother=["swipe","pounce","roar","swipe"],station=["flag","disc","rush","express"],astron=["wand","stars","columns","wand"],warden=["spear","stomp","bolts","spear"]}[k].duplicate()
+		if hp<mx*.55: o.append({lamplighter="rain",foreman="slam2",ferryman="surge",mother="frenzy",station="express2",astron="shower",warden="stomp2"}[k])
 		o=o.filter(func(x): return x!=last); var c:String=o[randi()%o.size()]; last=c; seq+=1
 		await call("_"+c)
 		if dead: return
@@ -135,6 +138,68 @@ func _vents()->void:
 		for i in range((w+o)%2,n*2,2): var s=G.m.fx.shot(Vector2(A+g*.25+i*g*.5,F),Vector2.ZERO,"steam",1.35,0,30); s.h=230.0
 		await tick(1.05)
 	await do("",.5)
+# ---- 역장: 깃발로 후려치고, 원판을 던지고, 지나가는 급행을 부른다
+func _flag()->void:
+	await walk_to(140,190,1.3)
+	for i in (1 if hp>mx*.55 else 2): facing(); await wind("w_sweep",.46 if i==0 else .28); act="hit"; q=0; ql=.3; vel.x=dir*210; Snd.play("swing",.8,.7); G.m.fx.slash(position+Vector2(dir*24,-66),0.0 if dir>0 else PI,dir if i==0 else -dir,138,Color(1,.62,.56)); hurtful(.18,Vector2(0,-130),Vector2(150,130)); await tick(.3); vel.x=0
+	await do("",.5)
+func _disc()->void:
+	for i in (1 if hp>mx*.55 else 2): facing(); await wind("w_throw",.5 if i==0 else .3); act="hit"; q=0; ql=.25; Snd.play("swing",.8,1.2); for h in [-34.0,-104.0]: var s=G.m.fx.shot(position+Vector2(dir*40,h),Vector2(dir*640,0),"disc",2.0,0,15); s.ax=-dir*680.0
+	await do("",1.15)
+func _rush()->void:
+	facing(); await wind("w_rush",.5); act="thrust"; q=0; ql=.5; vel.x=dir*640; Snd.play("dash",.9,.8); hurtful(.42,Vector2(10,-100),Vector2(110,80)); await tick(.44); vel.x=0; await do("",.65)
+func _express(n:=1)->void:
+	facing(); await wind("w_call",.6); act="ring"; q=0; ql=1.0; Snd.play("whistle",.8); var s:=1 if G.m.pl.position.x<position.x else -1
+	for i in n:
+		for j in 4: G.m.fx.ring(Vector2(A-30 if s>0 else B+30,F-34),40+j*16,Color(1,.86,.55),.5); await tick(.16)
+		Snd.play("train",.8); G.m.shake(5); for j in 3: var w=G.m.fx.shot(Vector2((A-30 if s>0 else B+30)-s*j*62.0,F),Vector2(s*600,0),"wave",3.0,0,30); w.h=60.0; w.c=Color(.86,.92,.95)
+		await tick(1.0); s=-s
+	await do("",.6)
+func _express2()->void: await _express(2)
+# ---- 별을 세던 사람: 흩어졌다가 곁에 서고, 별을 부른다
+func _hop()->void:
+	gone=true; G.m.fx.burst(mid(),26,Color(1,.94,.75),220,"motes",.7); Snd.play("dash",.5,1.6); var tw:=create_tween(); tw.tween_property(rig,"modulate:a",0.0,.12); await tick(.32)
+	var pl=G.m.pl; var x:float=pl.position.x-pl.face*150.0; if x<A+30 or x>B-30: x=pl.position.x+pl.face*150.0
+	position.x=clampf(x,A+20,B-20); facing(); G.m.fx.ring(mid(),80,Color(1,.94,.75),.35); await tick(.22); gone=false; rig.modulate.a=1.0
+func _wand()->void:
+	await _hop(); await wind("w_sweep",.44); act="hit"; q=0; ql=.3; vel.x=dir*230; Snd.play("swing",.8,.9); G.m.fx.slash(position+Vector2(dir*24,-70),0.0 if dir>0 else PI,dir,136,Color(1,.94,.72)); hurtful(.18,Vector2(0,-135),Vector2(148,135)); await tick(.3); vel.x=0; await do("",.6)
+func _stars()->void:
+	facing(); await wind("w_throw",.55)
+	for i in (2 if hp>mx*.55 else 3):
+		facing(); act="hit"; q=0; ql=.25; Snd.play("shot",.8,1.2); var o:=position+Vector2(dir*40,-90)
+		for j in range(-2,3): G.m.fx.shot(o,(G.m.pl.mid()-o).normalized().rotated((j+.5*(i%2))*.30)*300,"spark",3.0,0,9)
+		await tick(.55)
+	await do("",.6)
+func _columns()->void:
+	facing(); await wind("w_call",.5); act="ring"; q=0; ql=1.0
+	for i in (3 if hp>mx*.55 else 5): Snd.play("dial",.7,1.2+i*.08); var s=G.m.fx.shot(Vector2(clampf(G.m.pl.position.x,A,B),F),Vector2.ZERO,"beam",1.35,0,26); s.h=420.0; await tick(.42)
+	await do("",.9)
+func _shower()->void:
+	await _hop(); await wind("w_call",.45); act="ring"; q=0; ql=1.0; Snd.play("cry",.6,1.3)
+	for i in 14: G.m.fx.shot(Vector2(lerpf(A,B,fmod(i*.37+randf()*.1,1.0)),F-400),Vector2(randf_range(-50,50),190),"spark",3.0,240,9); await tick(.13)
+	await do("",.8)
+# ---- 빗장지기: 열쇠를 창처럼 쓴다
+func _spear()->void:
+	await walk_to(190,120,1.4)
+	for i in (2 if hp>mx*.55 else 3): facing(); await wind("w_rush",.5 if i==0 else .27); act="thrust"; q=0; ql=.32; vel.x=dir*380; Snd.play("thrust",.9,.7); G.m.fx.slash(position+Vector2(dir*30,-62),0.0 if dir>0 else PI,dir,176,Color(1,.90,.66),"line"); hurtful(.18,Vector2(0,-92),Vector2(180,46)); await tick(.3); vel.x=0
+	await do("",.75)
+func _stomp()->void:
+	facing(); await wind("w_low",.55); act="up"; q=0; ql=.6; vel=Vector2(clampf((G.m.pl.position.x-position.x)/.80,-560,560),-600); Snd.play("jump",.8,.6); await tick(.1); var t:=0.0
+	while not ground and t<1.4: await tick(.03); t+=.03
+	vel.x=0; act="hit"; q=0; ql=.3; Snd.play("slam",1,.9); G.m.shake(9); hurtful(.12,Vector2(-70,-80),Vector2(140,80)); G.m.fx.burst(position,18,Color(.4,.36,.28),300,"rock",.7,160)
+	for s in [-1,1]: var w=G.m.fx.shot(position+Vector2(s*60,0),Vector2(s*340,0),"wave",2.4,0,22); w.h=40.0; w.c=Color(1,.88,.62)
+	await tick(.75)
+func _stomp2()->void:
+	for i in 2: await _stomp()
+	await do("",.8)
+func _bolts()->void:
+	facing(); await wind("w_high",.6); act="hit"; q=0; ql=.3; Snd.play("h_warden",.9,.6); Snd.play("slam",.6); G.m.shake(6)
+	for i in range(1,9):
+		for s in ([dir] if hp>mx*.55 else [-1,1]):
+			var x:float=position.x+s*(50.0+i*74.0)
+			if x>A-10 and x<B+10: var w=G.m.fx.shot(Vector2(x,F),Vector2.ZERO,"thorn",1.2,0,22); w.h=112.0
+		await tick(.10)
+	await do("",.95)
 # ---- 뱃사공
 func _swing()->void:
 	await walk_to(150,170,1.3); await wind("w_sweep",.5); act="hit"; q=0; ql=.32; vel.x=dir*210; Snd.play("swing",.9,.5); G.m.fx.slash(position+Vector2(dir*24,-86),0.0 if dir>0 else PI,dir,178,Color(.75,1,.92)); hurtful(.2,Vector2(0,-160),Vector2(190,160)); await tick(.32); vel.x=0

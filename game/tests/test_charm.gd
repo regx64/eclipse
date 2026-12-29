@@ -48,7 +48,7 @@ func _ready()->void:
 	G.s.worn=[]; G.s.charms=[]; G.s.glass=3; for k in ["c_lead","glass","knot"]: await m.story._secret(Ent.make({t="secret",k=k,x=30,y=59,gate=""},m.room,0))
 	ok("줍기",G.s.charms==["lead"] and G.s.glass==4 and G.emax()==132 and G.s.knots==4); G.s.worn=["lead"]; G.slot=2; G.save(); G.s=G.fresh(); G.load_slot(2); ok("저장에 남는다",G.on("lead") and G.emax()==132 and G.s.knots==4 and G.knots_used()==2); G.erase(2)
 	var c:={}; var sum:=0; for id in G.rooms: for e in G.rooms[id].ents: if e.t=="secret": c[e.k]=int(c.get(e.k,0))+1
-	for k in G.CHARM: if not k in["purse","spring","pole"]: sum+=int(c.get("c_"+k,0))
+	for k in G.CHARM: if not k in["purse","spring","pole","whistle","star","bar"]: sum+=int(c.get("c_"+k,0))
 	ok("부적 아홉이 땅에 하나씩",sum==9,c); ok("유리는 넷의 배수",c.glass%4==0,c.glass)
 	# 굴: 능력이 없으면 못 가고, 있으면 걸어서 닿는다
 	for id in G.rooms: for e in G.rooms[id].ents: if e.t=="secret" and e.gate=="gas": await gas(id,e)

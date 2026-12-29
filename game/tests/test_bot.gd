@@ -10,7 +10,7 @@ func _ready()->void:
 	for run in 3:
 		seed(run+1); G.s=G.fresh(); G.s.ab=ab; G.s.maxhp=9; G.s.hp=9
 		for f in ["began","crowbar","s4","fell","met_"+k,"rescued" if k=="moon" else "x","moonbound" if k=="moon" else "x"]: G.set_flag(f)
-		var id={lamplighter="L23",foreman="F23",ferryman="W15",mother="A12",moon="M01"}[k]; var e=G.rooms[id].ents.filter(func(x): return x.t=="boss")[0]; G.s.room=id
+		var id={lamplighter="L23",foreman="F23",ferryman="W15",mother="A12",moon="M01",station="R05",astron="O15",warden="A11"}[k]; var e=G.rooms[id].ents.filter(func(x): return x.t=="boss")[0]; G.s.room=id
 		await m.enter(id,null,Vector2((e.x-8 if k!="mother" else e.a+26)*24,(e.y+1)*24))
 		for i in 900:
 			await get_tree().physics_frame

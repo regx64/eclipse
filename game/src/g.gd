@@ -38,7 +38,10 @@ glasses=["금 간 안경",2,"체력이 한 칸만 남으면 공격이 크게 세
 ash=["재 한 줌",1,"맞으면 불씨가 모인다.","제단에서 식은 것. 아직 미지근하다."],
 pole=["긴 자루",2,"쇠지렛대가 더 멀리 닿는다.","도만이 천막 기둥을 깎아 만들었다."],
 spring=["용수철",1,"내려찍고 튀는 높이가 높아진다.","장난감 상자에서 나온 것. 인형은 없었다."],
-purse=["속주머니",1,"쓰러져도 가진 동전의 절반은 몸에 남는다.","도만이 자기 외투에서 뜯어 판다."]}
+purse=["속주머니",1,"쓰러져도 가진 동전의 절반은 몸에 남는다.","도만이 자기 외투에서 뜯어 판다."],
+whistle=["역장의 호루라기",2,"대시로 지나간 적이 다친다.","불면 아무 기차도 오지 않는다. 그래도 매일 불었다."],
+star=["별 부스러기",2,"불씨 던지기에 드는 불씨가 줄어든다.","세다가 놓친 별이라고 적힌 종이에 싸여 있었다."],
+bar=["빗장",3,"등불에서 쉬면 한 번 다칠 것을 막아 준다. 스무 초가 지나면 다시 걸린다.","문은 끝내 열리지 않았고, 지킬 것도 없었다."]}
 func on(k:String)->bool: return s.worn.has(k)
 func knots_used()->int: return s.worn.reduce(func(n,k): return n+int(CHARM[k][1]),0)
 func emax()->int: return 99+33*int(int(s.glass)/4)      # 유리 조각 넷마다 불씨를 한 번 더 담는다
@@ -114,7 +117,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="0.9판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="1.0판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
 	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],heal=[KEY_S,KEY_D,KEY_Q],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},

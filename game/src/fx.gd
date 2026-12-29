@@ -47,7 +47,7 @@ func _process(dt:float)->void:
 func _shots(dt:float,rm,pl)->void:
 	var pb:Rect2=pl.box().grow(-5)
 	for i in range(shots.size()-1,-1,-1):
-		var q=shots[i]; q.t-=dt; q.v.y+=q.g*dt; q.p+=q.v*dt; q.a+=dt*6; var dead:bool=q.t<=0
+		var q=shots[i]; q.t-=dt; q.v.y+=q.g*dt; q.v.x+=q.get("ax",0.0)*dt; q.p+=q.v*dt; q.a+=dt*6; var dead:bool=q.t<=0
 		var hb:=Rect2(q.p-Vector2(q.r,q.r),Vector2(q.r,q.r)*2)
 		match q.k:
 			"fire": hb=Rect2(q.p.x-q.r,q.p.y-30,q.r*2,30); q.v=Vector2.ZERO; if randf()<dt*14: burst(q.p+Vector2(randf_range(-q.r,q.r),-6),1,Color(1,.62,.25),40,"fire",.5,30)
@@ -66,7 +66,7 @@ func parry(r:Rect2)->int:
 	"""휘두르기로 작은 탄을 쳐서 없앤다"""
 	var n:=0
 	for i in range(shots.size()-1,-1,-1):
-		var q=shots[i]; if q.k in["ember","coal","ink","spark","rock"] and r.has_point(q.p): burst(q.p,7,Color(1,.86,.6),200,"spark",.35); Snd.play("clank",.5,1.3); shots.remove_at(i); n+=1
+		var q=shots[i]; if q.k in["ember","coal","ink","spark","rock","disc"] and r.has_point(q.p): burst(q.p,7,Color(1,.86,.6),200,"spark",.35); Snd.play("clank",.5,1.3); shots.remove_at(i); n+=1
 	return n
 ## 내가 던진 불씨
 func bolt(at:Vector2,d:int,dmg:float)->void: mine.append({p=at,d=d,dmg=dmg,t=.75,hit={}})
@@ -87,6 +87,7 @@ func _draw()->void:
 	for q in coins: draw_texture_rect(G.tex("props/coin.webp"),Rect2(q.p-Vector2(34,34)*(.8 if q.n<5 else 1.0 if q.n<10 else 1.25)*.62,Vector2(68,68)*(.8 if q.n<5 else 1.0 if q.n<10 else 1.25)*.62),false)
 	for q in shots:
 		match q.k:
+			"disc": draw_set_transform(q.p,q.a*3.0,Vector2(1,.72)); draw_circle(Vector2.ZERO,q.r+3,Color(.05,.05,.07)); draw_circle(Vector2.ZERO,q.r,Color(.85,.88,.85)); draw_circle(Vector2.ZERO,q.r*.7,Color(.80,.27,.24)); draw_rect(Rect2(-q.r*.9,-2.4,q.r*1.8,4.8),Color(.95,.92,.88)); draw_set_transform(Vector2.ZERO)
 			"coal","rock": draw_set_transform(q.p,q.a); draw_colored_polygon(PackedVector2Array([Vector2(-q.r,-q.r*.5),Vector2(-.2*q.r,-q.r),Vector2(q.r,-q.r*.4),Vector2(q.r*.7,q.r*.8),Vector2(-q.r*.6,q.r)]),Color(.05,.04,.05)); draw_polyline(PackedVector2Array([Vector2(-q.r,-q.r*.5),Vector2(-.2*q.r,-q.r),Vector2(q.r,-q.r*.4)]),Color(1,.7,.45) if q.k=="coal" else Color(.75,.75,.85),1.6,true); draw_set_transform(Vector2.ZERO)
 			"ink": draw_circle(q.p,q.r+1.5,Color(.03,.03,.05)); draw_circle(q.p-Vector2(2,2),q.r*.35,Color(.8,.74,1))
 			"wave":

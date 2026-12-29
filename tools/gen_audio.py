@@ -80,6 +80,24 @@ def S():
     # 0.8판부터 더한 것. 앞의 소리가 달라지지 않게 늘 끝에 붙인다
     yield 'focus',add(sn(.95,150,420)*np.minimum(1,t(.95)/.5)*np.minimum(1,(.95-t(.95))/.12)*.35,lp(nz(.95),1500)*np.linspace(.1,1,int(R*.95))**2*.8)
     yield 'bolt',add(lp(nz(.55),2200)*ev(.55,.006,8)*1.4,sn(.4,340,90)*ev(.4,.003,11)*.7,at(bp(nz(.3),900,5000)*ev(.3,.03,12)*.5,.02))
+# ---- 적마다 다른 맞는 소리(h_이름)와 쓰러지는 소리(d_이름): 몸을 이루는 것 + 목소리
+FOE=dict(neighbor=('cloth',150),roofbird=('feather',620),scare=('straw',0),wick=('glass',240),moth=('glass',430),drunk=('bottle',105),parasol=('paper',300),stoker=('coal',85),gauge=('metal',0),hopper=('spring',130),
+ conductor=('cloth',120),runner=('metal',95),sigman=('metal',170),drowned=('water',110),eel=('water',280),bloat=('water',190),watcher=('wet',340),clerk=('paper',210),starrer=('chime',260),mourner=('wax',140),guard=('stone',80),bellman=('bell',0),
+ redone=('flesh',100),redbat=('flesh',420),split=('flesh',135),station=('metal',90),astron=('chime',200),warden=('stone',62))
+def voice(d,f,bend=.55,rough=.3):
+    x=T(d); ph=2*np.pi*np.cumsum(f*(1+(bend-1)*x/d)*(1+.03*np.sin(2*np.pi*7*x)))/R; s=sum(np.sin(ph*h)/h for h in range(1,14)); s=s*(1-rough+rough*np.sin(ph*.5)); return (bp(s,420,980)+.55*bp(s,1100,2300)+.35*lp(s,320))*np.minimum(x/.02,1)*np.exp(-x*3.2/d)
+def body(m,d,p,big):
+    n=lambda lo,hi,k,a=.001:bp(nz(d),lo,hi)*ev(d,a,k); g=lambda c,sp,lo,hi,k:add(*[at(bp(nz(.05),lo,hi)*ev(.05,.001,k)*rs.uniform(.4,1),rs.uniform(0,sp)) for _ in range(c)]); k=.45 if big else 1
+    return dict(cloth=lambda:n(150,1100,24*k)*1.2,feather=lambda:add(n(900,4200,20*k,.01),g(4 if big else 2,d*.6,1500,6000,60)),straw=lambda:g(26 if big else 11,d*.7,1200,7000,90),
+     glass=lambda:add(bell(d,1900*p,k=9*k)*.45,g(12 if big else 4,d*.6,3000,11000,70)),bottle=lambda:add(bell(d,900*p,k=16*k)*.5,n(120,700,26*k)),paper=lambda:add(n(1400,8000,26*k,.006),g(6 if big else 2,d*.6,2000,9000,60)),coal=lambda:add(n(90,700,16*k)*1.3,g(9 if big else 3,d*.6,300,2400,70)),
+     metal=lambda:add(bell(d,520*p,((1,1,1),(1.48,.8,1.3),(2.37,.6,2),(3.9,.4,3)),k=8*k)*.6,n(800,5000,50)*.7),spring=lambda:add(np.sin(2*np.pi*np.cumsum(260+120*np.sin(2*np.pi*19*T(d))*np.exp(-T(d)*5))/R)*ev(d,.002,7*k)*.6,n(700,3600,50)*.6),
+     water=lambda:add(n(260,1500,13*k,.012)*1.1,sn(d,180,520)*ev(d,.01,18*k)*.5),wet=lambda:add(n(300,1700,20*k,.004),sn(d,640,150)*ev(d,.002,20*k)*.5),chime=lambda:add(bell(d,1250*p,k=5*k)*.45,at(bell(max(.05,d-.05),1870*p,k=6*k)*.3,.045)),
+     wax=lambda:n(100,520,18*k)*1.5,stone=lambda:add(n(120,1300,22*k)*1.2,g(8 if big else 3,d*.5,500,3000,60),sn(d,120,60)*ev(d,.001,16*k)*.6),bell=lambda:bell(d,330*p,k=3.2*k)*.7,flesh=lambda:add(n(140,900,20*k)*1.1,n(1500,4200,40)*.35,sn(d,150,55)*ev(d,.001,18*k)*.6))[m]()
+def F():
+    for i,(k,(m,f)) in enumerate(FOE.items()):
+        p=.86+.07*(i%5); yield 'h_'+k,add(body(m,.34 if m in('bell','chime','metal') else .24,p,0),sn(.14,170*p,65)*ev(.14,.001,26)*.5)
+        yield 'd_'+k,add(body(m,1.2 if m=='bell' else .85,p*.84,1),*([voice(.62 if f>250 else .8,f)*.8] if f else []))
 if __name__=='__main__':
-    for k,x in S(): x=x/np.abs(x).max()*.8; x[-200:]*=np.linspace(1,0,200); wavfile.write(f'{A}/sfx/{k}.wav',R,(x*32767).astype(np.int16))
+    from itertools import chain
+    for k,x in chain(S(),F()): x=x/np.abs(x).max()*.8; x[-200:]*=np.linspace(1,0,200); wavfile.write(f'{A}/sfx/{k}.wav',R,(x*32767).astype(np.int16))
     if len(sys.argv)>1: SRC=sys.argv[1]; ThreadPool(4).map(cut,M); rights()

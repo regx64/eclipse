@@ -279,6 +279,15 @@ def c_spring(k):
 @prop(36,58)
 def c_purse(k):
     _ch(k); q=spline([(-6,-32),(-15,-14),(-11,-1),(11,-1),(15,-14),(6,-32)],n=6); k.fill(q,'6a3a52'); k.outline(q,2.4,K); k.line(spline([(-9,-30),(0,-27),(9,-30)]),3.6,GD,1,.7,.7); k.fill(ell(0,-14,5,5),GD); k.fill(ell(1.4,-15,3.4,3.4),'6a3a52')
+@prop(36,58)
+def c_whistle(k):
+    _ch(k); q=spline([(-13,-30),(3,-31),(13,-26),(14,-12),(5,-5),(-5,-9),(-6,-20),(-14,-22)],True,6); k.fill(q,'d8b870'); k.fill(spline([(3,-31),(13,-26),(14,-12),(5,-5),(8,-18)],True,6),'8a6a3a',.8); k.outline(q,2.4,K); k.fill(ell(4,-17,4.6,4.6),K); k.fill(ell(5,-16,2,2),'fff0c0'); k.line([(-10,-28),(1,-29)],1.4,'fff6d8',.9)
+@prop(36,58)
+def c_star(k):
+    _ch(k); k.glow(0,-18,30,'fff0c0',.6); S=lambda r:[((r if i%2==0 else r*.36)*np.cos(i*np.pi/4-np.pi/2),-18+(r if i%2==0 else r*.36)*np.sin(i*np.pi/4-np.pi/2)) for i in range(8)]; k.fill(S(19),K); k.fill(S(15.4),'fff0c8'); k.fill([(0,-33),(0,-18),(5,-23)],'c8a45a',.7); k.fill(ell(11,-5,2,2),'fff0c8'); k.fill(ell(-11,-30,1.6,1.6),'fff0c8')
+@prop(36,58)
+def c_bar(k):
+    _ch(k); q=[(-13,-32),(13,-32),(13,-4),(-13,-4)]; k.fill(q,'6a6250'); k.fill([(-13,-32),(-2,-32),(-5,-4),(-13,-4)],'a0967c',.8); k.outline(q,2.6,K); k.fill(ell(0,-21,4.6,4.6),K); k.fill([(-2,-20),(2,-20),(4,-9),(-4,-9)],K); k.fill(ell(0,-21,2.2,2.2),'ffc868'); [k.fill(ell(x,y,1.5,1.5),GD) for x in(-9.6,9.6) for y in(-28.6,-7.4)]
 def one(n):
     f,w,h,an,regs,big,pl=PR[n]; use(pl); W,H=w+2*PAD,h+2*PAD; k=Ink(W,H,sum(map(ord,n)),SC); ty=H-PAD if an=='floor' else PAD if an=='ceil' else H/2; k.c.translate(W/2,ty); g0=k.glow; k.glow=lambda x,y,r,*a,**kw:g0(x,y,max(6,min(r,W/2-abs(x),y+ty,H-y-ty)),*a,**kw); f(k); put(k.img(),f'{G}/art/props/{n}.webp',90)
 if __name__=='__main__' and len(sys.argv)>2:      # 이름을 주면 그것만 다시 그린다

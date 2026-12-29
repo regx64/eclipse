@@ -251,7 +251,7 @@ func boss_intro(b)->void:
 	else: snd("cry",.6); await w(.5)
 	end(); b.start(); m.ui.boss=[Boss.NAME.get(b.k,""),1.0] if b.k!="moon" else ["제사",0.0,1]; Snd.music(m.music_for(),.8)
 func boss_down(b)->void:
-	b.on=false; begin(); m.ui.boss=null; Snd.music("",1.5); m.fx.clear(); await w(1.6); G.set_flag("beat_"+b.k); m.fx.coin(b.position-Vector2(0,60),{lamplighter=120,foreman=160,ferryman=160,mother=0}[b.k])
+	b.on=false; begin(); m.ui.boss=null; Snd.music("",1.5); m.fx.clear(); await w(1.6); G.set_flag("beat_"+b.k); m.fx.coin(b.position-Vector2(0,60),Boss.MID[b.k][1] if b.k in Boss.MID else {lamplighter=120,foreman=160,ferryman=160,mother=0}[b.k])
 	match b.k:
 		"foreman":
 			await w(.4); await pose(m.pl,"reach",.9); snd("clank",.8,.7); await w(.3); snd("clank",1.0,.6); m.shake(4); await w(.8); await play("8",1); m.ui.toast("공장 전체의 증기가 멎었다")
@@ -259,6 +259,7 @@ func boss_down(b)->void:
 	if b.k!="mother":
 		for i in 14: m.fx.burst(b.mid(),4,Color(.8,.84,1),120,"motes",1.8,50); b.modulate.a=1.0-i/14.0; await w(.09)
 		b.queue_free(); m.boss=null
+	if b.k in Boss.MID: m.pl.heal(99); await charm(Boss.MID[b.k][0]); G.save(); end(); Snd.music(m.music_for()); return
 	m.pl.heal(99); G.save(); end(); Snd.music(m.music_for())
 	if b.k=="lamplighter": m.ui.hint("등불지기의 불이 옮겨 붙었다.   {heal}를 짧게 누르면 불씨를 던진다.\n이수에게 알려 줘야 한다.",10.0)
 func _mother(b)->void:

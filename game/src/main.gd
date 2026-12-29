@@ -79,7 +79,7 @@ func enter(id:String,e,at=null)->void:
 	_seen(); ui.enter_room(room.d,old); Snd.music(music_for()); Snd.ambient(room.region); trans=false; fade_to(0.0,.4)
 	await get_tree().physics_frame
 func music_for()->String:
-	if boss and boss.on: return {lamplighter="b_lamp",foreman="b_foreman",ferryman="b_ferry",mother="b_mother",moon="b_moon"}[boss.k]
+	if boss and boss.on: return {lamplighter="b_lamp",foreman="b_foreman",ferryman="b_ferry",mother="b_mother",moon="b_moon",station="b_lamp",astron="b_mother",warden="b_ferry"}[boss.k]
 	if G.flag("truth") and room.region!="moon": return "truth"
 	if G.flag("rescued") and room.region!="moon": return "ascent"
 	return room.region
@@ -90,7 +90,7 @@ func populate()->void:
 		match e.t:
 			"foe": if not asc: _foe(e,"%s#%d"%[room.id,i])
 			"boss":
-				if G.flag("beat_"+e.k): continue
+				if G.flag("beat_"+e.k) or (e.k in Boss.MID and G.flag("rescued")): continue
 				if e.k=="moon": boss=Final.new(); room.foes.add_child(boss); boss.setup(e,room)
 				else: boss=Boss.new(); boss.setup(e,room); room.foes.add_child(boss)
 			"chase": if not G.flag("rail") and not G.flag("rescued"): chase=Chase.new(); room.ents.add_child(chase); chase.setup(e,room)
@@ -200,7 +200,7 @@ func _seen()->void:
 	if ch: G.s.seen[room.id]=s; ui.map_dirty[room.id]=1
 # ---- 저장과 죽음
 func rest(e:Ent)->void:
-	G.s.room=room.id; G.s.x=e.position.x; G.s.y=e.position.y; pl.heal(99); slain={}; Snd.play("save"); e.spr.texture=G.tex("props/save_lamp.webp"); create_tween().tween_property(e.gl,"modulate:a",.5,.6); fx.ring(e.position-Vector2(0,100),130,Color(1,.8,.5),.7); fx.burst(e.position-Vector2(0,100),22,Color(1,.8,.5),130,"motes",1.4,30); G.save(); ui.toast("여기까지 기록했다"); if not G.s.charms.is_empty() and not G.flag("h_charm"): G.set_flag("h_charm"); ui.hint("등불 곁에서 {pause}를 누르고 부적을 고르면 갈아 낄 수 있다.",8.0)
+	G.s.room=room.id; G.s.x=e.position.x; G.s.y=e.position.y; pl.heal(99); pl.bar_t=0.0; slain={}; Snd.play("save"); e.spr.texture=G.tex("props/save_lamp.webp"); create_tween().tween_property(e.gl,"modulate:a",.5,.6); fx.ring(e.position-Vector2(0,100),130,Color(1,.8,.5),.7); fx.burst(e.position-Vector2(0,100),22,Color(1,.8,.5),130,"motes",1.4,30); G.save(); ui.toast("여기까지 기록했다"); if not G.s.charms.is_empty() and not G.flag("h_charm"): G.set_flag("h_charm"); ui.hint("등불 곁에서 {pause}를 누르고 부적을 고르면 갈아 낄 수 있다.",8.0)
 	for f in room.foes.get_children(): if f is Foe and f.dead: f.queue_free()
 func on_death()->void:
 	busy=true; G.s.deaths+=1

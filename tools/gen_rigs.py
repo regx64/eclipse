@@ -274,6 +274,68 @@ def b_watcher(k): q=G_((-26,-9),(-8,-14),(10,-16),(12,16),(-8,14),(-26,9)); shad
 rig('watcher')(lambda:flyer(40,ragwing('d8ccb0','6a5a9a','fff4d8',38,3),b_watcher))
 def b_redbat(k): q=G_((-12,2),(-8,-13),(4,-15),(13,-6),(12,8),(0,14)); shade(k,q,'8a2430','2a060c',-15,12,2.6); k.glow(5,-2,24,'ff5a4a',.5); k.fill(ell(5,-2,7,7),OL); k.fill(ell(5,-2,5,5),'ff8a7a'); k.fill(ell(6,-2,1.8,3.6),OL); [k.fill([(x-3,-11),(x+d,-26),(x+4,-12)],OL) for x,d in((-4,-5),(6,4))]; [root_(k,x,11,22,1.6,4,_rr(),2) for x in(-4,4)]
 rig('redbat')(lambda:flyer(50,ragwing('7a1c28','2a060c','ff9c92',52,4),b_redbat))
+# ---- 1.0판에 더한 적: 지역마다 하나
+def star_(k,x,y,r,c,a=1): k.fill([(x+(r if i%2==0 else r*.34)*np.cos(i*np.pi/4-np.pi/2),y+(r if i%2==0 else r*.34)*np.sin(i*np.pi/4-np.pi/2)) for i in range(8)],c,a)
+def straw(k,x,y,n,L,a0=1.57,sp=.7):
+    for _ in range(n): a=a0+k.r.uniform(-sp,sp); l=L*k.r.uniform(.6,1.1); q=L_((x,y),(x+np.cos(a)*l*.5+k.r.uniform(-1,1),y+np.sin(a)*l*.5),(x+np.cos(a)*l,y+np.sin(a)*l)); k.line(q,3,OL,1,1,.2,0); k.line(q,1.3,'d8b878',.95,.8,.2,0)
+def h_scare(k):
+    straw(k,-2,8,11,17); q=G_((-13,2),(-12,-12),(-4,-20),(8,-19),(14,-7),(12,6),(2,12),(-8,10)); shade(k,q,'c0a880','6a5642',-20,10,2.6); k.clip(q); [k.line([(-16,y),(18,y+3)],.9,'5a4636',.35) for y in range(-20,14,3)]; k.rest()
+    for x in(1,8): [k.line([(x-2.6,-6-2.6*d),(x+2.6,-6+2.6*d)],2.4,OL,1,1,1) for d in(-1,1)]
+    k.line(L_((-2,4),(5,6),(11,3)),2,OL); [k.line([(x,2),(x+.4,7.4)],1.4,OL) for x in(0,3.4,6.8,10)]; h=G_((-24,-10),(-10,-14),(-6,-30),(6,-32),(10,-15),(23,-8),(0,-9)); shade(k,h,'8a6a42','3a2a1e',-32,-8,2.6); hatch(k,h[:30],8,3,'f0d8a0',.5,1); straw(k,-10,-10,5,10,2.4,.5)
+rig('scare')(lambda:mon('6a5a48','e8d0a0',h_scare,20,64,2,1.2,1,.7,lambda k:([k.fill([(x,y),(x+9,y-1),(x+8,y+8),(x-1,y+7)],c) or k.outline([(x,y),(x+9,y-1),(x+8,y+8),(x-1,y+7)],1.3,OL) for x,y,c in((-12,-40,'8a4a3a'),(3,-32,'4a5a7a'))],straw(k,-20,-44,6,12,2.9,.5),straw(k,6,-14,8,12)),hem=16))
+def h_para(k): q=G_((-11,2),(-12,-10),(-2,-19),(9,-16),(13,-4),(9,9),(1,13)); k.fill(q,'efe6da'); k.clip(q); k.fill(ell(-10,0,9,20),'7a6a7c',.6); k.rest(); k.outline(q,2.6,OL); [k.line(L_((x,-3),(x+3,-6),(x+6,-3)),2.2,OL,1,.3,.3) for x in(-1,6)]; k.fill(ell(4.6,5,2.6,1.9),'b4343c'); [k.fill(ell(x,1.6,2,2),'d8707a',.8) for x in(-2,11)]; h=G_((-14,4),(-15,-10),(-4,-23),(8,-20),(12,-12),(2,-14),(-6,-6),(-9,6)); shade(k,h,'2c2438','120e1a',-22,4,2.4); k.line([(-18,-22),(-2,-12)],2.4,'e0b060',1,1,1); k.fill(ell(-18,-22,3,3),'d8505a')
+def w_para(k):
+    k.line([(-10,18),(17,-31)],4.6,OL,1,1,1); k.line([(-10,18),(17,-31)],2.2,'a88858',1,1,1); k.c.save(); k.c.translate(17,-31); k.c.rotate(36)
+    q=[(40*np.cos(t),-3-27*np.sin(t)) for t in np.linspace(np.pi,0,22)]+[(40-80*i/6,-3+(4 if i%2 else 0)) for i in range(7)]; k.fill(q,'',1,sh=k.grad((-40,0),(40,0),[('5a1e2c',1),('b8424a',1),('6a2030',1)])); [k.line(L_((0,-31),(x*.7,-22),(x,-3)),1.6,'2a0c14',.9) for x in(-27,-13,0,13,27)]; k.outline(q,2.8,OL); k.line([(38*np.cos(t),-5-24*np.sin(t)) for t in np.linspace(2.9,.3,18)],1.5,'ffc0b0',.8,.2,.2); k.line([(0,-30),(0,-38)],3,OL); k.c.restore()
+rig('parasol')(lambda:mon('4a3a5e','e0c0dc',h_para,18,64,1,1.1,1,.7,lambda k:k.line(L_((-17,-36),(0,-32),(16,-36)),5,'b4844a',1,1,1),w_para,hem=8,tat=.6))
+def h_hop(k): q=G_((-12,6),(-13,-10),(-4,-20),(8,-19),(14,-8),(12,6),(1,11)); shade(k,q,'9a6a44','3a2418',-20,10,2.8); k.line(L_((-13,-8),(0,-11),(14,-8)),3,OL); [k.fill(ell(x,-3,5,5),OL) or k.fill(ell(x,-3,3.6,3.6),'ffb45a') or k.fill(ell(x+1,-4,1.2,1.2),'fff4d8') for x in(1,10)]; k.line([(-2,-19),(-2,-27)],3.4,OL,1,1,1); k.fill(ell(-2,-28,3.4,3.4),'f2bd94'); [k.line([(x,6),(x,10)],1.8,OL) for x in(2,6,10)]
+def coil(k,x,y0,y1,w,n=5): z=[(x+(w if i%2 else -w),y0+(y1-y0)*i/n) for i in range(n+1)]; k.line(spline(z,n=6),5,OL,1,1,1); k.line(spline(z,n=6),2.4,'c8a890',1,1,1); k.line(spline(z,n=6)+np.array([0,-.8]),.9,'fff0e0',.8)
+def _hop():
+    P=mon('6e4630','f2bd94',h_hop,22,58,4,1.15,0,.9,lambda k:([k.fill(ell(x,-36,2,2),'f2c9a0') for x in(-10,-2,6,14)],k.line(L_((-22,-30),(0,-26),(20,-30)),5,OL),k.line(L_((-22,-30),(0,-26),(20,-30)),2,'c08a60')),fat=.12,tat=.2,hem=20)
+    for n,x,z in(('legB',-9,-2),('legF',9,-1)): P.insert(0,(n,'',x,-25,z,lambda k,x=x:(coil(k,x,-25,-5,5.5),k.line([(x-7,-2.6),(x+10,-2.6)],5.6,OL,1,1,1),k.line([(x-6,-3.4),(x+9,-3.4)],1.6,'f2bd94',.9,1,1))))
+    return P
+rig('hopper')(_hop)
+def h_sig(k): lantern(k,3,-6,1.2,0,0,pal(1),0); k.glow(5,-6,30,'ff5a4a',.6); k.fill(ell(5,-6,7.6,7.6),OL); k.fill(ell(5,-6,5.8,5.8),'ff6a58'); k.fill(ell(3.4,-8,1.8,1.8),'ffe0d8'); h=np.array([(-12,-19),(-10,-31),(13,-32),(15,-20),(23,-16),(4,-17)]); shade(k,h,'2c4650','101e22',-32,-16,2.4); k.line([(-11,-21),(15,-22)],3,'d8b870',1,1,1)
+def w_disc(k): k.line([(-4,14),(12,-20)],4.6,OL,1,1,1); k.line([(-4,14),(12,-20)],2,'b0c0c4',1,1,1); k.fill(ell(17,-31,15,15),OL); k.fill(ell(17,-31,12.6,12.6),'d8dcd8'); k.fill(ell(17,-31,9,9),'c8443c'); k.fill([(6,-33.4),(28,-33.4),(28,-28.6),(6,-28.6)],'f0ece0')
+rig('sigman')(lambda:mon('34505a','c2dcdc',h_sig,18,70,2,1.1,1,.8,lambda k:([k.line(L_((-18,y),(0,y+4),(16,y)),4,'c8a040',.9,1,1) for y in(-44,-26)]),w_disc,hem=10,tat=.5))
+def b_bloat(k):
+    q=ell(0,2,27,25); k.glow(0,2,44,'7ae0c8',.35); k.fill(q,'',1,sh=skia.GradientShader.MakeRadial(skia.Point(6,-6),32,[C('a8e8d4').toColor(),C('4a9a8c').toColor(),C('14403e').toColor()],[0,.5,1])); k.clip(q); [k.line(L_((x*.5,-26),(x*1.1,0),(x*.6,28)),1.5,'0e3432',.55,.2,.2) for x in(-26,-15,-4,8)]; [k.fill(ell(x,y,r,r),'d8fff0',.35) for x,y,r in((-12,-8,4),(-16,8,2.6),(-4,16,3.4),(16,14,2))]; k.rest(); k.outline(q,3,OL); hollow(k,7,-3,1.15,10,'c8fff0'); k.fill(ell(13,10,3.6,4.6),OL); k.line(ell(0,2,22,20,24,3.5,4.9),2.2,'e8fff8',.8,.2,.2); [k.line(L_((x,24),(x-4,34),(x+3,44+k.r.uniform(-4,4))),2.8,OL,1,1,0) or k.line(L_((x+.5,25),(x-3.4,34),(x+3,42)),1,'a2ecd8',.7,.4,0) for x in(-14,-5,4,12)]
+rig('bloat')(lambda:flyer(22,ragwing('3a7a70','153a38','a2ecd8',26,3),b_bloat))
+def h_star(k):
+    f=G_((-10,6),(-12,-8),(-2,-17),(9,-14),(12,-2),(8,9),(0,12)); shade(k,f,'2e2650','120e24',-17,12,2.6); [star_(k,x,y,r,'fff0c0') for x,y,r in((3,-5,3.4),(9,-3,2.4),(-5,-10,1.6),(5,5,1.4))]
+    for rx,ry,an in((21,8,-.5),(20,7,.55)): q=ell(1,-4,rx,ry); c,s=np.cos(an),np.sin(an); q=[(1+(x-1)*c-(y+4)*s,-4+(x-1)*s+(y+4)*c) for x,y in q]; k.line(q+[q[0]],4.2,OL,1,1,1); k.line(q+[q[0]],1.8,'e0c070',1,1,1)
+    k.fill(ell(19,-13,3.6,3.6),OL); k.fill(ell(19,-13,2.2,2.2),'ffe8a0')
+def x_star(k): p=[(-12,-50),(-4,-42),(6,-46),(10,-32),(0,-26),(-10,-30)]; k.line(p,1,'d0c2f6',.7,1,1); [star_(k,x,y,3,'fff0c0') for x,y in p]
+rig('starrer')(lambda:mon('3a3068','d0c2f6',h_star,19,66,1,1.1,1,.7,x_star,hem=4,tat=.4))
+def h_bell(k): q=np.concatenate([L_((-4,-26),(-11,-18),(-13,-2),(-19,12)),L_((-19,12),(2,16),(23,12)),L_((23,12),(17,-2),(15,-18),(8,-26))]); shade(k,q,'b89858','4a3a22',-26,14,3); k.line(L_((-15,4),(2,8),(19,4)),2,OL,.9); k.line(L_((-12,-10),(2,-7),(16,-10)),1.6,OL,.8); k.line(L_((9,-22),(13,-10),(17,6)),2,'fff0c0',.8,.2,.2); k.fill(ell(2,17,4.4,4.4),OL); k.fill(ell(3,16,1.6,1.6),'ffe0a0'); k.line(ell(2,-29,5,5),3,OL); hollow(k,2,-1,.8,8)
+def w_ham(k): k.line([(-12,20),(12,-26)],5,OL,1,1,1); k.line([(-12,20),(12,-26)],2.4,'8a7a5a',1,1,1); q=[(0,-38),(18,-48),(30,-28),(12,-18)]; shade(k,q,'8a7452','3a2e20',-46,-18,2.6); [k.line([(a,b),(a+12,b+20)],2,'d8b870') for a,b in((4,-38),(12,-43))]
+rig('bellman')(lambda:mon('544c40','ddd4c0',h_bell,22,64,6,1.1,1,.8,lambda k:k.line(L_((-20,-34),(0,-28),(20,-34)),6,'8a7a5a',1,1,1),w_ham,fat=.1,hem=8,tat=.7,neck=(4,-2)))
+def h_split(k):
+    for dx,s in((-12,-1),(7,1)): q=G_((dx-8,6),(dx-9,-9),(dx,-17),(dx+9,-9),(dx+7,6),(dx,13)); shade(k,q,'9a2a34','30080e',-17,12,2.6); k.glow(dx+1,-3,18,'ff5a4a',.45); [k.fill(ell(dx+a,-4,2.2,3.6),OL) or k.fill(ell(dx+a,-3.6,1.1,1.8),'ffb0a0') for a in(-3,3.6)]; k.fill(ell(dx+.6,5.4,2.4,3.6),OL)
+    k.line(L_((-4,-15),(-1,-2),(-4,12)),3,OL); k.line(L_((-3,-13),(0,-2),(-3,10)),1,'ff9c92',.9)
+rig('split')(lambda:mon('5a121e','ff9c92',h_split,21,66,4,1.25,1,1.,lambda k:(k.line(L_((-2,-62),(4,-40),(-3,-16)),4.4,OL),k.line(L_((-2,-60),(4,-40),(-3,-18)),1.6,'ff6a5a',.9),[root_(k,x,y,26,a,4,_rr(),2) for x,y,a in((-14,-46,3.4),(12,-44,-.2))]),hem=8))
+# ---- 중간 보스 셋. 보통 적과 같은 틀을 크게 구워 쓴다
+def h_station(k):
+    k.fill(ell(3,-6,18,18),OL); k.fill(ell(3,-6,15.6,15.6),'c8a45a'); k.fill(ell(3,-6,13,13),'f2ead8'); k.glow(3,-6,30,AMB,.25)
+    for i in range(12): a=i*np.pi/6; r=10.6 if i%3 else 9.2; k.line([(3+12*np.cos(a),-6+12*np.sin(a)),(3+r*np.cos(a),-6+r*np.sin(a))],1.3 if i%3 else 2,OL,1,1,1)
+    k.line([(3,-6),(9,-10)],2.4,OL,1,1,1); k.line([(3,-6),(2,-16)],1.7,OL,1,1,1); k.fill(ell(3,-6,1.8,1.8),'b4343c'); [k.line(L_((3+d,1),(3+d*7,4),(3+d*12,0)),4,OL,1,.2,1) or k.line(L_((3+d,.6),(3+d*7,3.4),(3+d*11,0)),2,'c0c4cc',1,.2,1) for d in(-1,1)]
+    h=np.array([(-15,-19),(-17,-31),(20,-33),(20,-20),(30,-15),(4,-17)]); shade(k,h,'2a4650','0e1a1e',-33,-15,2.8); k.line([(-15,-21),(20,-22)],4,'d8b870',1,1,1); emblem(k,3,-26,4,dict(f='2c4a50',a=1),'ffe0a0')
+def x_station(k): [k.fill(ell(x,y,1.9,1.9),'ffd890') for x in(2,11) for y in(-58,-48,-38,-28)]; k.line(L_((-17,-64),(-12,-61),(-6,-63)),5,'d8b870',1,.4,.4); k.line(L_((8,-46),(16,-38),(20,-44)),1.6,'e8d090'); k.line([(-20,-34),(20,-34)],4.6,OL,1,1,1); k.fill([(1,-37.4),(8,-37.4),(8,-30.6),(1,-30.6)],'d8b870'); k.outline([(1,-37.4),(8,-37.4),(8,-30.6),(1,-30.6)],1.4,OL)
+def w_flag(k): k.line([(-10,26),(16,-52)],5,OL,1,1,1); k.line([(-10,26),(16,-52)],2.4,'c8a878',1,1,1); q=G_((16,-51),(30,-56),(44,-48),(60,-52),(55,-34),(58,-20),(40,-24),(26,-18),(8,-26)); shade(k,q,'c8443c','5a1620',-56,-18,2.6); folds(k,q,'ffc0b0',18,.5); k.fill(ell(17,-54,3,3),'d8b870')
+rig('station',4.2)(lambda:mon('2e4a56','c2dcdc',h_station,19,78,1,1.05,1,.9,x_station,w_flag,hem=9,tat=.3,armc='2e4a56'))
+def h_astron(k):
+    q=G_((-10,8),(-12,-8),(-2,-18),(9,-15),(13,-4),(9,8),(1,13)); shade(k,q,'2a2348','100c20',-18,12,2.6); m=G_((8,-19),(-6,-15),(-12,-2),(-6,11),(8,14),(-1,6),(-4,-3),(-1,-12)); k.glow(-2,-2,30,'fff0c0',.5); k.fill(m,'fff0c8'); k.outline(m,1.8,OL); star_(k,6,-3,4.6,'ffe8a0'); [k.line(L_((-10,-14),(-20,-22-i*5),(-14-i*3,-34-i*4)),2.6,OL,1,1,0) or k.line(L_((-10,-14.6),(-19.6,-22-i*5),(-14-i*3,-33-i*4)),1,'d0c2f6',.8,.5,0) for i in range(3)]
+    for r in(25,): q=[(1+r*np.cos(t),-6+r*.34*np.sin(t)-.35*r*np.cos(t)) for t in np.linspace(0,2*np.pi,40)]; k.line(q,4.6,OL,1,1,1); k.line(q,2,'e0c070',1,1,1); [k.fill(ell(*q[i],3.2,3.2),OL) or k.fill(ell(*q[i],2,2),'ffe8a0') for i in(3,17,29)]
+def x_astron(k): x_star(k); [star_(k,k.r.uniform(-16,14),k.r.uniform(-62,-12),k.r.uniform(1,2.2),'fff0c0',.8) for _ in range(16)]; k.line(L_((-20,-64),(-2,-56),(14,-66)),4,'c8a45a',1,.2,.2)
+def w_staff(k): k.line([(-14,34),(14,-48)],4.6,OL,1,1,1); k.line([(-14,34),(14,-48)],2.2,'b8a0d8',1,1,1); k.glow(17,-57,34,'fff0c0',.7); star_(k,17,-57,17,OL); star_(k,17,-57,13,'fff0c8'); k.line(ell(17,-57,14,14),2.6,OL); k.line(ell(17,-57,14,14),1.1,'e0c070')
+rig('astron',4.2)(lambda:mon('342a62','d0c2f6',h_astron,20,80,2,1.1,1,.8,x_astron,w_staff,hem=3,tat=.6))
+def h_warden(k):
+    q=G_((-14,10),(-15,-14),(-8,-24),(12,-24),(18,-14),(17,10),(2,15)); shade(k,q,'8a8374','2c2820',-24,14,3); [k.line([(x,-22),(x,12)],2.2,OL,.9,1,1) for x in(-9,-3,6,13)]; k.line([(-15,-13),(18,-13)],3.6,OL,1,1,1); k.glow(8,-4,18,AMB,.8); [k.fill(ell(x,-4,1.8,2.6),'ffd890') for x in(2.6,9.6)]; [k.fill([(x-3,-23),(x,-34-h),(x+3,-23)],'c8bfa6') or k.outline([(x-3,-23),(x,-34-h),(x+3,-23)],1.8,OL) for x,h in((-8,0),(2,6),(12,0))]
+def x_warden(k):
+    k.fill(ell(3,-46,9,9),OL); k.glow(3,-44,22,AMB,.6); k.fill(ell(3,-47,4.6,4.6),'ffc868'); k.fill([(1,-46),(5,-46),(7,-34),(-1,-34)],OL); k.fill([(1.8,-46),(4.2,-46),(5.4,-36),(.6,-36)],'ffc868'); [k.line(L_((-22,y),(0,y+5),(20,y)),2.6,OL) for y in(-30,-21)]; [k.fill(ell(x,y,1.5,1.5),'e8dcc0') for x in(-16,14) for y in(-60,-26,-17)]; k.fill(G_((-26,-66),(-14,-72),(-6,-62),(-18,-54)),'8a8374'); k.outline(G_((-26,-66),(-14,-72),(-6,-62),(-18,-54)),2.4,OL)
+def w_key(k):
+    k.line([(-30,20),(54,-26)],8,OL,1,1,1); k.line([(-30,20),(54,-26)],4.4,'b89858',1,1,1); k.line([(-28,18),(52,-26)],1.2,'fff0c0',.8); [k.fill(q,'b89858') or k.outline(q,2.2,OL) for q in([(38,-19),(48,-24),(56,-9),(50,-6),(47,-11),(43,-9)],[(50,-26),(57,-29),(66,-13),(59,-10)])]; q=ell(-37,24,12,11); k.line(q,8,OL,1,1,1); k.line(q,4,'b89858',1,1,1)
+rig('warden',4.2)(lambda:mon('6a6250','ddd4c0',h_warden,23,80,0,1.05,1,.9,x_warden,w_key,tat=.2,hem=12,armc='6a6250'))
 @rig('eel')
 def _eel():
     P=[]; n=7
@@ -402,7 +464,7 @@ def _train():
     def rod(k): k.line([(96,-34),(248,-34)],10,OL,1,1,1); k.line([(96,-35),(248,-35)],4,'a8c0c4',1,1,1)
     add('rod','body',172,-34,4,rod); return P
 def bake(n):
-    RG=dict(roofbird='village',neighbor='village',stoker='factory',gauge='factory',conductor='rail',runner='rail',drowned='water',eel='water',watcher='observatory',clerk='observatory',mourner='altar',guard='altar',redone='moon',redbat='moon'); use(RG.get(n,'lantern')); sc=SCL[n]; P=RIG[n](); big=n in('moon','train','mother','ferryman','foreman','lamplighter'); CW,CH,ox,oy=(1100,1000,480,640) if n=='moon' else (1000,760,430,640) if big else(420,360,190,280); im=[]
+    RG=dict(roofbird='village',neighbor='village',stoker='factory',gauge='factory',conductor='rail',runner='rail',drowned='water',eel='water',watcher='observatory',clerk='observatory',scare='village',hopper='factory',sigman='rail',station='rail',bloat='water',starrer='observatory',astron='observatory',bellman='altar',warden='altar',split='moon',mourner='altar',guard='altar',redone='moon',redbat='moon'); use(RG.get(n,'lantern')); sc=SCL[n]; P=RIG[n](); big=n in('moon','train','mother','ferryman','foreman','lamplighter'); CW,CH,ox,oy=(1100,1000,480,640) if n=='moon' else (420,300,190,220) if n in('station','astron','warden') else (1000,760,430,640) if big else(420,360,190,280); im=[]
     for nm,pa,px,py,z,fn in P:
         if fn is None: im.append(None); continue
         k=Ink(CW,CH,sum(map(ord,nm+n)),sc); g0=k.glow; k.glow=lambda x,y,r,*a,g0=g0,**kw:g0(x,y,min(r,300 if n=="moon" else 120 if big else 44),*a,**kw); k.c.translate(ox,oy); fn(k); a=k.arr(); ys,xs=np.where(a[:,:,3]>3)
