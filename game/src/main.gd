@@ -3,7 +3,7 @@ extends Node
 const Z:=1.2; const VW:=1280.0/Z; const VH:=720.0/Z
 var bgl:CanvasLayer; var bg:ColorRect; var world:Node2D; var cam:Camera2D; var room:Room; var pl:Player; var fx:Fx; var ui:Ui; var story:Story; var stage:Stage; var fade:ColorRect; var post:ColorRect; var eun:Follower; var motes:Node2D
 var busy:=false: set=_busy
-var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0; var rest_t:=0.0; var stop_u:=0; var ftw:Tween
+var shk:=0.0; var focus=null; var cz:=1.0; var czt:=1.0; var mixv:=0.0; var slain:={}; var boss=null; var chase=null; var playing:=false; var trans:=false; var cpos:=Vector2.ZERO; var lookt:=0.0; var lead:=0.0; var leadt:=0.0; var runt:=0.0; var rund:=0; var crate:=14.0; var ext_ok:=false; var mt:=[]; var white:=0.0; var rest_t:=0.0; var stop_u:=0; var ftw:Tween
 func _busy(v:bool)->void:
 	busy=v
 	if pl: pl.lock=v; pl.auto=0.0
@@ -128,7 +128,14 @@ func _draw_motes()->void:
 	for q in mt: var p:=Vector2(fposmod(q[0].x-c.x*q[1]*.9,1400)-60,fposmod(q[0].y-c.y*q[1]*.9,800)-40); var r:float=3.0+5.0*q[1]; motes.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(r,r),Vector2(r,r)*2),false,Color(col.r,col.g,col.b,.34*q[1]*(.6+.4*sin(q[2]+Time.get_ticks_msec()*.001))))
 func _cam(dt:float,snap:=false)->void:
 	# 달리는 쪽 앞을 넉넉히 보여 준다
-	var free:bool=focus==null and not (boss and boss.on) and not (chase and chase.on); lead=lerp(lead,float(pl.face)*(60.0+55.0*clampf(absf(pl.vel.x)/325.0,0,1)),1-exp(-dt*3.2)) if not snap else pl.face*60.0
+	var free:bool=focus==null and not (boss and boss.on) and not (chase and chase.on); var rd:=int(signf(pl.vel.x)) if absf(pl.vel.x)>200.0 else 0
+	# 한쪽으로 0.35초 넘게 달려야 앞을 비춘다. 짧게 오가거나 돌아서기만 해서는 화면이 쏠리지 않는다
+	if rd!=0:
+		runt=runt+dt if rd==rund else 0.0; rund=rd
+	else: runt=maxf(0.0,runt-dt)
+	if snap: leadt=pl.face*60.0; lead=leadt; runt=0.0; rund=0
+	elif runt>.35: leadt=rund*115.0
+	lead=lerp(lead,leadt,1-exp(-dt*2.8))
 	var tgt:Vector2=(pl.position if snap else pl.vis())-Vector2(-lead,64); crate=move_toward(crate,14.0,dt*12) if free else 4.0
 	if free and not pl.ground and pl.vel.y>500: tgt.y+=min((pl.vel.y-500)*.28,80)
 	if pl.free_() and pl.ground and absf(pl.vel.x)<10:

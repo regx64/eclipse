@@ -4,15 +4,15 @@ var m; var bad:=0
 func f(n:int)->void:
 	for i in n: await get_tree().physics_frame
 func pits(R)->Array:
-	"""바닥 끝에서 한 칸 내려간 너비 16칸 검은 늪: [왼쪽 끝 칸, 오른쪽 끝 칸, 바닥 줄]"""
+	"""너비 14칸 검은 늪: [왼쪽 끝 칸, 오른쪽 끝 칸, 바닥 줄]"""
 	var o:=[]
 	for y in range(8,R.h-3):
 		var x:=2
 		while x<R.w-2:
-			if R.k(x,y)==10 and R.k(x-1,y)!=10:
+			if R.k(x,y)==10 and R.k(x-1,y)!=10 and R.k(x,y-1)!=10:
 				var b:=x
 				while R.k(b,y)==10: b+=1
-				if b-x==16 and R.f(x-1,y-1)&3 and R.f(b,y-1)&3 and R.f((x+b)/2,y-7)&1: o.append([x,b,y-1])
+				if b-x==14 and R.f(x-1,y)&3 and R.f(b,y)&3 and R.f((x+b)/2,y-6)&1 and R.k(x+1,y-1)==11: o.append([x,b,y])
 				x=b
 			x+=1
 	return o

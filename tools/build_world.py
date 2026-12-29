@@ -38,7 +38,7 @@ def strip(kind):
             g[f-up:f,7]=SLICK; g[f-up:f,12]=SLICK; g[f-up-5:f-6,2]=SLICK; g[f-up-5:f-6,17]=SLICK
         return g,f
     if kind=='legs':
-        w,h=28,16; g=blank(w,h); f=10; g[f-6:f,:]=0; g[f-6,6:22]=SOLID; g[f,6:22]=0; g[f+1,6:22]=MIRE; return g,f      # 늪은 찍어도 튀지 않는다
+        w,h=28,16; g=blank(w,h); f=10; g[f-6:f,:]=0; g[f-6,7:21]=SOLID; g[f:f+2,7:21]=MIRE; g[f-1,8:20]=REED; return g,f      # 늪과 줄기는 찍어도 튀지 않는다. 치수의 근거는 tests/test_reach
     if kind=='claw+legs':
         a,fa=strip('claw'); b,fb=strip('legs'); return join(a,fa,b,fb)
     if kind=='eye':

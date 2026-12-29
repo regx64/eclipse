@@ -28,7 +28,7 @@ func refresh()->void:
 		match v&15:
 			1: o=SOLID|CLIMB
 			2: o=ONEWAY
-			3,10: o=SPIKE      # 10은 검은 늪: 가시처럼 다치지만 찍어도 튀지 않는다
+			3,10,11: o=SPIKE      # 10은 검은 늪, 11은 거기서 자란 줄기: 가시처럼 다치지만 찍어도 튀지 않는다
 			4: o=SOLID|CLIMB|BRK
 			5: o=SOLID
 			6: o=0 if eye else SOLID|CLIMB
@@ -158,7 +158,7 @@ func redraw()->void:
 				var up:bool=e[max(y-1,0)*w+x]==1 and e[min(y+1,h-1)*w+x]==0
 				put.call(special,x,y,"spike1",Vector2(x*S,(y+1)*S-40) if not up else Vector2(x*S,y*S-4),false,up)
 			elif v==10:
-				if (g[y*w+maxi(x-1,0)]&15)!=10:
+				if (g[y*w+maxi(x-1,0)]&15)!=10 and (g[maxi(y-1,0)*w+x]&15)!=10:
 					var mi:=Mire.new(); while x+mi.n<w and (g[y*w+x+mi.n]&15)==10: mi.n+=1
 					mi.position=Vector2(x*S,y*S); special.add_child(mi)
 			elif v==4 or v==5:
