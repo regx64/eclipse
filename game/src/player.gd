@@ -17,6 +17,9 @@ func _physics_process(dt:float)->void:
 	_ember(dt,fr)
 	if foc>0: ax=0.0; ay=0.0; buf=0.0; buf_d=0.0
 	ppos=position; jt+=dt; buf_d=max(0.0,buf_d-dt); wish=ax; inv=max(0.0,inv-dt); dinv=max(0.0,dinv-dt); hop=max(0.0,hop-dt); stun=max(0.0,stun-dt); dash_cd=max(0.0,dash_cd-dt); wj=max(0.0,wj-dt); buf=max(0.0,buf-dt); buf_at=max(0.0,buf_at-dt); coyote=COYOTE if ground else max(0.0,coyote-dt); lift=max(0.0,lift-dt*170)
+	if dash_t>0:      # 대시하는 동안 누른 것은 잊지 않고 끝나자마자 한다
+		if buf>0: buf+=dt
+		if buf_at>0: buf_at+=dt
 	if fr and foc<=0 and Input.is_action_just_pressed("jump"): buf=BUF
 	if fr and foc<=0 and Input.is_action_just_pressed("dodge"): buf_d=BUF
 	if bar_t>0:
@@ -30,7 +33,7 @@ func _physics_process(dt:float)->void:
 	if ground or cling!=0 or wet: airdash=true; djump=true
 	var sp:=RUN*(1.12 if G.s.shop.has("shoes") else 1.0)*(.35 if gas else 1.0)
 	# ---- 회피와 돌진
-	if fr and buf_d>0 and dash_cd<=0 and not gas and (ground or coyote>0 or (ab&2 and airdash)):
+	if fr and buf_d>0 and dash_cd<=0 and not gas and (ground or coyote>0 or airdash):
 		var D:Array=DASH if ab&2 else DODGE; buf_d=0.0; act=""; jumping=false
 		var df:=int(ax) if ax!=0 else (-cling if cling!=0 else face); face=df; cling=0; dash_t=D[1]; dash0=D[1]; dash_v=df*D[0]; ran={}; dash_cd=(.38 if ab&2 and G.s.shop.has("breath") else D[2])*(.78 if G.on("shade") else 1.0); dinv=.34 if G.on("shade") else .22; Snd.play("dash",.7 if ab&2 else .4); if not ground: airdash=false
 		if ab&2: G.m.fx.burst(position-Vector2(0,30),8,Color(.8,.85,1),120,"dot",.35)
@@ -60,7 +63,7 @@ func _physics_process(dt:float)->void:
 		if vy0>330: Snd.play("land",clamp(vy0/1100,.2,.8)); G.m.fx.burst(position,int(vy0/110),Color(.6,.62,.72,.6),90,"dot",.4)
 	was_g=ground
 	if tc&8 and not G.m.busy:
-		if act=="pogo" and not bounced and act_t<=.19: _bounce(); Snd.play("clank",.55,1.5)      # 늦게 눌러도 찍은 것으로 친다
+		if act=="pogo" and not bounced and act_t<=.19 and not _mire(): _bounce(); Snd.play("clank",.55,1.5)      # 늦게 눌러도 찍은 것으로 친다
 		elif act=="pogo" and bounced and vel.y<0: pass      # 튀어서 빠져나가는 중이다
 		else: _spike()
 	elif ground and not (tc&56) and not (at(-hw,-6)&8 or at(hw,-6)&8) and _firm(-hw+2) and _firm(hw-2): safe=position
@@ -102,6 +105,7 @@ func _on_oneway()->bool:
 func _firm(dx:float)->bool: var q:=at(dx,4); return q&3!=0 and not q&Room.CRUMB       # 부서지는 발판은 빼고
 func _spike()->void:
 	if dead: return
+	if _mire() and not int(G.s.ab)&2: G.m.ui.hint_once("mire","늪이 너무 넓다. 지금 다리로는 닿지 않는다.")
 	var ok:=hurt(1,0,true)
 	if not dead: vel=Vector2.ZERO; stun=.35; inv=1.1; G.m.blink(func(): position=safe; vel=Vector2.ZERO; cling=0)
 # ---- 쇠지렛대
@@ -151,8 +155,9 @@ func reach()->Rect2:
 func _bounce()->void:
 	if bounced: return
 	bounced=true; vel.y=-POGO*(1.2 if G.on("spring") else 1.0); airdash=true; djump=true; jumping=false; coyote=0; dinv=maxf(dinv,.10)
+func _mire()->bool: return room.k(int(position.x/24),int((position.y-2)/24))==10 or room.k(int(position.x/24),int((position.y+12)/24))==10
 func _spikes(r:Rect2)->bool:
-	for cy in range(int(position.y/24),int(r.end.y/24)+1): for cx in range(int(r.position.x/24)+1,int(r.end.x/24)): if room.f(cx,cy)&8: return true
+	for cy in range(int(position.y/24),int(r.end.y/24)+1): for cx in range(int(r.position.x/24)+1,int(r.end.x/24)): if room.f(cx,cy)&8 and room.k(cx,cy)!=10: return true
 	return false
 # ---- 불씨: 때려서 모으고, 누르고 있으면 몸을 데우고, 짧게 누르면 던진다
 func gain(n:int)->void:

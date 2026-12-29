@@ -38,7 +38,7 @@ def strip(kind):
             g[f-up:f,7]=SLICK; g[f-up:f,12]=SLICK; g[f-up-5:f-6,2]=SLICK; g[f-up-5:f-6,17]=SLICK
         return g,f
     if kind=='legs':
-        w,h=28,16; g=blank(w,h); f=10; g[f-6:f,:]=0; g[f-6,7:21]=SOLID; g[f,7:21]=0; g[f+1,7:21]=SPIKE; return g,f
+        w,h=28,16; g=blank(w,h); f=10; g[f-6:f,:]=0; g[f-6,6:22]=SOLID; g[f,6:22]=0; g[f+1,6:22]=MIRE; return g,f      # 늪은 찍어도 튀지 않는다
     if kind=='claw+legs':
         a,fa=strip('claw'); b,fb=strip('legs'); return join(a,fa,b,fb)
     if kind=='eye':
@@ -274,10 +274,10 @@ class Room:
         """길을 따라 벽을 뚫고, 발 디딜 곳이 없으면 T칸마다 넓은 발판을 놓는다. 바꾼 것이 있으면 True"""
         ch=False; last=p[0][0]; gap=0
         for i,(y,x) in enumerate(p):
-            b=s.g[y-2:y+1,x:x+2]; k=((b&15)==SOLID)|((b&15)==SPIKE)
+            b=s.g[y-2:y+1,x:x+2]; k=((b&15)==SOLID)|((b&15)==SPIKE)|((b&15)==MIRE)
             if k.any():
                 sl=(slice(max(y-3,1),y+1),slice(max(x-1,1),x+3)); z=s.g[sl]; q=s.M[sl]&~s.lock[sl]
-                if not keep: z[q&(((z&15)==SOLID)|((z&15)==SPIKE))]&=0xf0
+                if not keep: z[q&(((z&15)==SOLID)|((z&15)==SPIKE)|((z&15)==MIRE))]&=0xf0
                 b[k&~s.lock[y-2:y+1,x:x+2]]&=0xf0; ch=True
             if np.isin(s.g[y+1,x:x+2]&15,(SOLID,ONEWAY)).any(): last=y; gap=0; continue
             gap+=1
@@ -463,10 +463,10 @@ class Room:
             elif e['gate'] in('inside','fallplug'):
                 g=s.g.copy(); a=s.hit(s.reach(t,63),e); s.g[(s.g&15)==DOOR]=AIR; b=s.hit(s.reach(t,ab|C|Lg),e); s.g=g; res.append((e['gate'],e['to'],(not a) and b)); continue
             else:
-                n=need[e['gate']]; allb=[1<<i for i in range(6)]; tests=[(ab|n,True)]+[((63&~q),False) for q in allb if q&n and not(e['gate']=='eyeplug' and q!=E) and not(e['gate']=='engine' and q!=B)]
+                n=need[e['gate']]; allb=[1<<i for i in range(6)]; tests=[(ab|n,True)]+[((63&~q) if q!=Lg else C,False) for q in allb if q&n and not(e['gate']=='eyeplug' and q!=E) and not(e['gate']=='engine' and q!=B)]
             for a,w in tests:
-                r=s.hit(s.reach(t,a,0 if w else 1),e); 
-                if r!=w and w and e['gate'] not in('inside',): s.fix_gate(t,e,a); r=s.hit(s.reach(t,a),e)
+                pit=e['gate'] in('legs','claw+legs'); r=s.hit(s.reach(t,a,0 if w and not pit else 1),e)      # 늪은 넉넉한 계산으로만 본다. 실제로 건너지는지는 tests/test_gate 가 잰다. 다리 없이는 손톱까지만 얻을 수 있다
+                if r!=w and w and not pit and e['gate'] not in('inside',): s.fix_gate(t,e,a); r=s.hit(s.reach(t,a),e)
                 res.append((e['gate'],e['to'],a,w,r==w))
         return res
     def fix_gate(s,t,e,ab):

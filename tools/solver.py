@@ -3,8 +3,8 @@
 opt=1 이면 거꾸로 넉넉하게 잡는다(관문이 능력 없이 뚫리지 않는지 볼 때)."""
 import numpy as np, numba as nb
 CLAW,LEGS,EYE,BACK,LUNGS,ARM=1,2,4,8,16,32
-AIR,SOLID,ONEWAY,SPIKE,BREAK,DOOR,ILLU,HIDDEN,SLICK,CRUMBLE=range(10); WATER,GAS=0x10,0x20
-RISE=6; DJ=4; DASH=10          # 칸: 한 번 뛰기, 두 번째 뛰기, 돌진
+AIR,SOLID,ONEWAY,SPIKE,BREAK,DOOR,ILLU,HIDDEN,SLICK,CRUMBLE,MIRE=range(11); WATER,GAS=0x10,0x20
+RISE=6; DJ=4; DASH=10          # 칸: 한 번 뛰기, 두 번째 뛰기, 돌진. 다리 없이 하는 짧은 공중 대시(6칸)는 opt=1 에서만 센다
 # 상태 phase: 0 땅, 1..6 상승 남은칸, 7..8 꼭대기, 9..16 낙하 줄수, 17 벽, 18 수면, 19 수중
 @nb.njit(cache=True)
 def tables(g,ab):
@@ -15,7 +15,7 @@ def tables(g,ab):
             if k==1 or k==8 or k==5 or (k==4 and not ab&32) or (k==6 and not ab&4): so[y,x]=1
             if so[y,x] and k!=8: cl[y,x]=1
             if k==2 or k==9 or (k==7 and ab&4): ow[y,x]=1
-            if k==3 or (g[y,x]&0x20 and not ab&16): bad[y,x]=1
+            if k==3 or k==10 or (g[y,x]&0x20 and not ab&16): bad[y,x]=1
             if g[y,x]&0x10: wa[y,x]=1
     return so,ow,cl,bad,wa
 @nb.njit(cache=True)
@@ -42,7 +42,7 @@ def bfs(cl,wa,fit,st,ab,sx,sy,opt,tgt,seen,q,out):
         s=((sy[i]*W+sx[i])*32+9)*4+3
         if not seen[s]: seen[s]=1; q[qt]=s; qt+=1
     nx=np.empty(96,np.int64); ny=np.empty(96,np.int64); np_=np.empty(96,np.int64); nf=np.empty(96,np.int64)
-    claw=ab&1; legs=(ab&2)>0; back=(ab&8)>0; lungs=(ab&16)>0; full=(1 if back else 0)|(2 if legs else 0)
+    claw=ab&1; legs=(ab&2)>0; back=(ab&8)>0; lungs=(ab&16)>0; full=(1 if back else 0)|(2 if legs or opt else 0); far=(13 if opt else 11) if legs else 8
     while qh<qt:
         s=q[qh]; qh+=1; f=s&3; p=(s>>2)&31; c=s>>7; y=c//W; x=c%W
         if not fit[y,x]: continue
@@ -115,7 +115,7 @@ def bfs(cl,wa,fit,st,ab,sx,sy,opt,tgt,seen,q,out):
                     nx[n]=x;ny[n]=y;np_[n]=5;nf[n]=full;n+=1
         if (f&2) and p!=18 and p!=19:
             for d in(-1,1):
-                for k in range(1,13 if opt else 11):
+                for k in range(1,far):
                     if not fit[y,x+d*k]: break
                     nx[n]=x+d*k;ny[n]=y;np_[n]=9;nf[n]=f&1;n+=1
         for i in range(n):

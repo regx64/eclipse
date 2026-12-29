@@ -28,7 +28,7 @@ func refresh()->void:
 		match v&15:
 			1: o=SOLID|CLIMB
 			2: o=ONEWAY
-			3: o=SPIKE
+			3,10: o=SPIKE      # 10은 검은 늪: 가시처럼 다치지만 찍어도 튀지 않는다
 			4: o=SOLID|CLIMB|BRK
 			5: o=SOLID
 			6: o=0 if eye else SOLID|CLIMB
@@ -157,6 +157,10 @@ func redraw()->void:
 			if v==3:
 				var up:bool=e[max(y-1,0)*w+x]==1 and e[min(y+1,h-1)*w+x]==0
 				put.call(special,x,y,"spike1",Vector2(x*S,(y+1)*S-40) if not up else Vector2(x*S,y*S-4),false,up)
+			elif v==10:
+				if (g[y*w+maxi(x-1,0)]&15)!=10:
+					var mi:=Mire.new(); while x+mi.n<w and (g[y*w+x+mi.n]&15)==10: mi.n+=1
+					mi.position=Vector2(x*S,y*S); special.add_child(mi)
 			elif v==4 or v==5:
 				var r=P["break3"][0]; if v==4: _chunk(special,x,y).add(G.tex("tiles/%s.webp"%_reg(x,y)),Rect2(x*S,y*S,S+.5,S+.5),Rect2((r[0]+(x%3)*24)*SC,(r[1]+(y%3)*24)*SC,24*SC,24*SC))
 				elif not _in_door(x,y): _chunk(special,x,y).add(Room.glow_tex(),Rect2(x*S,y*S,S+.5,S+.5),Rect2(63,63,2,2),Color(.022,.025,.04))

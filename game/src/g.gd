@@ -3,7 +3,7 @@ extends Node
 const CELL:=24.0
 const AB:={claw=1,legs=2,eye=4,back=8,lungs=16,arm=32}
 const AB_NAME:={claw="손톱",legs="다리",eye="눈",back="등",lungs="허파",arm="팔"}
-const AB_HELP:={claw="벽 쪽으로 누르고 있으면 매달린다. 위아래로 기어오르고, 벽에서 뛸 수 있다.",legs="{dodge} 키로 짧게 돌진한다. 공중에서도 한 번 쓸 수 있다.",eye="숨은 발판과 숨은 길이 보인다.",back="공중에서 한 번 더 뛸 수 있다.",lungs="물속을 헤엄치고 독기 속을 지날 수 있다.",arm="금이 간 벽을 쳐서 부순다."}
+const AB_HELP:={claw="벽 쪽으로 누르고 있으면 매달린다. 위아래로 기어오르고, 벽에서 뛸 수 있다.",legs="대시가 두 배 가까이 멀리 나간다. 넓은 늪도 건널 수 있다.",eye="숨은 발판과 숨은 길이 보인다.",back="공중에서 한 번 더 뛸 수 있다.",lungs="물속을 헤엄치고 독기 속을 지날 수 있다.",arm="금이 간 벽을 쳐서 부순다."}
 const REGION:={village="고향 마을",lantern="등불 거리",factory="증기 공장",rail="끊긴 철로",water="물에 잠긴 구역",observatory="천문대",altar="제단",moon="붉은 달"}
 const TINT:={village=Color("c6c8e8"),lantern=Color("bcd0ff"),factory=Color("f2bd94"),rail=Color("c2dcdc"),water=Color("a2ecd8"),observatory=Color("d0c2f6"),altar=Color("ddd4c0"),moon=Color("ff9c92")}
 var rooms:={}; var links:=[]; var scenes:={}; var notes:={}; var props:={}; var tiles:={}; var rigs:={}
@@ -117,7 +117,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="1.1판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="1.2판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
 	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],heal=[KEY_S,KEY_D,KEY_Q],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},
