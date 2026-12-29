@@ -246,9 +246,22 @@ func map()->void:
 			if mpos.x>W*.72: break
 			elif mpos.x>W*.5: mapv.z=max(.36,mapv.z/1.4)
 			elif mpos.x>W*.3: mapv.z=min(4.4,mapv.z*1.4)
+		if tap and mpos.y>94 and mpos.y<H-64: _pin((mpos-Vector2(W,H)/2)/mapv.z+mapv.c)
+		elif hit("heal"): _pin(mapv.c)
 		if hit("map") or hit("pause") or hit("use") or hit("dodge") or hit("jump") or rtap: break
 		await frame()
 	mapv=null; shut=Engine.get_process_frames(); Snd.play("page",.4,.8)
+## 지도에 직접 찍는 표시. 같은 자리를 다시 누르면 모양이 바뀌고, 셋을 다 돌면 지워진다
+const PINC:=[Color(.95,.42,.36),Color(.50,.78,.98),Color(.98,.86,.50)]
+func _pin(p:Vector2)->void:
+	for q in G.s.pins:
+		if Vector2(q[0],q[1]).distance_to(p)*mapv.z>20: continue
+		q[2]=int(q[2])+1
+		if q[2]>=PINC.size(): G.s.pins.erase(q); Snd.play("page",.3,1.3)
+		else: Snd.play("menu",.4,1.0+.15*q[2])
+		return
+	if G.s.pins.size()>=60: Snd.play("clank",.3,.8); return
+	G.s.pins.append([snappedf(p.x,.1),snappedf(p.y,.1),0]); Snd.play("ok",.5,1.3)
 func _map()->void:
 	var k:float=mapv.k; cv.draw_rect(Rect2(0,0,W,H),Color(.012,.015,.027,.94*k)); var z:float=mapv.z; var c:Vector2=mapv.c; var cen:={}; var nm:=[]; var here:String=G.m.room.id
 	for id in G.s.seen:
@@ -272,11 +285,18 @@ func _map()->void:
 		used.append(nr); tx(q[1],o.x,o.y+3,sz,Color(PALE,(1.0 if q[0] else .85)*k),1)
 	if z<1.5: for g in cen: var q:Vector2=(cen[g][0]/cen[g][1]-c)*z+Vector2(W,H)/2; tx(G.REGION[g],q.x,q.y,26 if z>.6 else 22,Color(G.TINT[g],k),1,fb)
 	if G.s.lost.has("room"): var r=G.rooms[G.s.lost.room]; var q:=Vector2(W/2+(r.ox+G.s.lost.x/24-c.x)*z,H/2+(r.oy+G.s.lost.y/24-c.y)*z); cv.draw_texture_rect(Room.glow_tex(),Rect2(q-Vector2(13,13),Vector2(26,26)),false,Color(.7,.84,1,.95))
+	for q in G.s.pins:
+		var o:=Vector2(W,H)/2+(Vector2(q[0],q[1])-c)*z; var pc:=Color(PINC[int(q[2])],k); cv.draw_circle(o,2.6,Color(INK,k)); cv.draw_line(o,o-Vector2(0,13),Color(INK,k),4.2,true); cv.draw_line(o,o-Vector2(0,13),pc,1.8,true); var u:=o-Vector2(0,20); cv.draw_circle(u,10.5,Color(INK,k)); cv.draw_arc(u,9,0,TAU,24,pc,1.6,true)
+		match int(q[2]):
+			0: cv.draw_line(u-Vector2(3.6,3.6),u+Vector2(3.6,3.6),pc,2.0,true); cv.draw_line(u-Vector2(3.6,-3.6),u+Vector2(3.6,-3.6),pc,2.0,true)
+			1: tx("?",u.x,u.y+5.5,15,pc,1,fb,false)
+			_: cv.draw_colored_polygon(PackedVector2Array([u-Vector2(0,5.4),u+Vector2(5,0),u+Vector2(0,5.4),u-Vector2(5,0)]),pc)
+	if not G.touch: for d in [Vector2(1,0),Vector2(-1,0),Vector2(0,1),Vector2(0,-1)]: cv.draw_line(Vector2(W,H)/2+d*5,Vector2(W,H)/2+d*11,Color(PALE,.7*k),1.4,true)
 	var pp:Vector2=(mapv.p-c)*z+Vector2(W,H)/2; var b:=6+1.5*sin(t*5); cv.draw_circle(pp,b+3,INK); cv.draw_circle(pp,b,Color(1,1,1)); cv.draw_arc(pp,b+7,0,TAU,24,Color(1,1,1,.5),1.5,true)
 	var gr=G.rooms[mapv.g[1]]; var gp:=Vector2(W/2+(gr.ox+gr.w*.5-c.x)*z,H/2+(gr.oy+gr.h*.5-c.y)*z); var gi:=Vector2(clampf(gp.x,40,W-40),clampf(gp.y,96,H-84)); cv.draw_arc(gi,12+2*sin(t*4),0,TAU,28,Color(GOLD,k),2.2,true); cv.draw_circle(gi,4,Color(GOLD,k))
 	if gi!=gp: _way(gi+(gp-gi).normalized()*24,(gp-gi).normalized(),GOLD,7.0)
 	cv.draw_rect(Rect2(0,58,W,34),Color(INK,.94)); tx("할 일   "+mapv.g[2],40,81,18,GOLD); tx("빈 화살표  안 가 본 문      금빛  할 일로 가는 문",W-40,81,16,DIMC,2)
-	cv.draw_rect(Rect2(0,0,W,58),Color(INK,.96)); tx("지도",40,40,28,PALE,0,fb); tx("지나온 방 %d / 151"%G.s.seen.size(),W-40,38,20,DIMC,2); cv.draw_rect(Rect2(0,H-44,W,44),Color(INK,.96)); for q in ([["끌어서 움직인다",.16],["크게",.40],["작게",.60],["닫기",.84]] if G.touch else [["움직이기  %s, 끌기"%("W A S D" if int(G.opt.keys)==1 else "화살표"),.16],["크게  "+G.KNAME.swing,.40],["작게  "+G.KNAME.thrust,.60],["닫기  Tab",.84]]): tx(q[0],W*q[1],H-16,18,DIMC if q[1]<.2 else PALE,1)
+	cv.draw_rect(Rect2(0,0,W,58),Color(INK,.96)); tx("지도",40,40,28,PALE,0,fb); tx("지나온 방 %d / 151"%G.s.seen.size(),W-40,38,20,DIMC,2); cv.draw_rect(Rect2(0,H-44,W,44),Color(INK,.96)); for q in ([["끌어서 움직이고 눌러서 표시",.16],["크게",.40],["작게",.60],["닫기",.84]] if G.touch else [["%s, 끌기로 움직인다"%("W A S D" if int(G.opt.keys)==1 else "화살표"),.14],["크게  "+G.KNAME.swing,.38],["작게  "+G.KNAME.thrust,.53],["표시  "+G.KNAME.heal+", 누르기",.71],["닫기  Tab",.89]]): tx(q[0],W*q[1],H-16,18,DIMC if q[1]<.2 else PALE,1)
 func _way(p:Vector2,d:Vector2,c:Color,r:float)->void:
 	"""한쪽을 가리키는 작은 세모"""
 	var n:=Vector2(-d.y,d.x); var q:=PackedVector2Array([p+d*r,p-d*r*.5+n*r*.8,p-d*r*.5-n*r*.8]); cv.draw_circle(p,r+4,Color(INK,.7))
@@ -392,7 +412,7 @@ func _hud()->void:
 ## 불씨를 담는 등. 셋으로 나뉜 눈금 하나가 한 번 쓸 만큼이다
 func _lamp(p:Vector2,a:float)->void:
 	var R:=23.0; var u:=clampf(em_v/99.0,0,1); var xt:int=(G.emax()-99)/33
-	for i in xt: var q:=p+Vector2(-9+i*9 if xt>1 else 0,R+11); cv.draw_circle(q,4.4,Color(INK,.8*a)); cv.draw_circle(q,3.0,Color(1,.74,.40,a) if G.s.em>=132+i*33 else Color(.45,.47,.58,.7*a))
+	for i in xt: var q:=p+Vector2((i-(xt-1)*.5)*9.5,R+11); cv.draw_circle(q,4.4,Color(INK,.8*a)); cv.draw_circle(q,3.0,Color(1,.74,.40,a) if G.s.em>=132+i*33 else Color(.45,.47,.58,.7*a))
 	var rdy:bool=G.s.em>=33; cv.draw_circle(p,R+3,Color(INK,.82*a))
 	if u>.005:
 		if rdy: cv.draw_texture_rect(Room.glow_tex(),Rect2(p-Vector2(46,46),Vector2(92,92)),false,Color(1,.62,.28,(.30+.06*sin(t*3)+.3*em_t)*a))

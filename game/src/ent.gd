@@ -6,7 +6,7 @@ func _pic(n:String,an:="floor",z:=0,s:=1.0)->Sprite2D:
 	var q:=Sprite2D.new(); q.texture=G.tex("props/%s.webp"%n); q.scale=Vector2.ONE*s/1.6; q.z_index=z; var h:float=q.texture.get_height()/1.6*s; q.position.y=-h/2+26*s if an=="floor" else h/2-26*s if an=="ceil" else 0.0; add_child(q); return q
 ## 나중에 놓은 것은 번호가 아니라 이름으로 기억한다. 예전 저장에서 그 자리 동전을 이미 가져갔어도 남아 있게
 static func kof(id:String,d:Dictionary,i:int)->String:
-	var k:String=str(d.get("k","")); return "%s!%s"%[id,k] if d.t=="secret" and (k.begins_with("c_") or k in["glass","knot"]) or d.t=="secret" and str(d.get("gate","")) in["gas"] else "%s#%d"%[id,i]
+	var k:String=str(d.get("k","")); return "%s!%s"%[id,k] if d.t=="secret" and (k.begins_with("c_") or k in["glass","knot"]) or d.t=="secret" and str(d.get("gate","")) in["gas","pogo","lift"] else "%s#%d"%[id,i]
 func taken()->bool: return G.s.taken.has(key)
 func take()->void: G.s.taken[key]=1
 func _ready()->void:
@@ -35,6 +35,7 @@ func _ready()->void:
 		"secret": if taken(): queue_free(); return
 		"jar": if taken(): queue_free(); return
 		"chase","boss": pass
+		"mover": _mover()
 	if t=="note": spr=_pic("note"); gl=Room.glow(self,Vector2(0,-14),70,Color(1,.93,.75),.35); pr="읽는다"
 	if t=="secret": spr=_pic({hp="relic",atk="shard",coin="pots"}.get(e.k,e.k)); gl=Room.glow(self,Vector2(0,-18),90,Color(1,.8,.5),.45); pr="줍는다" if e.k!="coin" else ""
 	if t=="jar": spr=_pic("jar"); spr.flip_h=int(e.x)%2==0; spr.scale*=1.0+.25*float(int(e.x)%3==0)
@@ -92,6 +93,25 @@ func _physics_process(dt:float)->void:
 		"npc": G.m.story.npc_auto(self,pl)
 		"puzzle": _puzzle_step(dt,pl)
 		"boss": pass
+		"mover": if not mv.is_empty(): _slide(dt,pl)
+	if t=="secret" and str(e.get("gate",""))=="pogo" and absf(pl.position.x-position.x)<900 and absf(pl.position.y-position.y)<110 and G.flag("crowbar"): G.m.ui.hint_once("pogo","가시도 찍으면 튄다.   공중에서 {down}를 누른 채 {swing}")
+## 움직이는 발판: 두 끝 사이를 오간다. 끝에서 잠깐 선다. 아래에서는 뚫고 올라갈 수 있다
+var mv:={}
+func _mover()->void:
+	var a:=position; var b:Vector2=room.px(e.x2,e.y2)
+	spr=Sprite2D.new(); spr.texture=G.tex("props/mover.webp"); spr.scale=Vector2.ONE/1.6; spr.z_index=2; add_child(spr); var L:=a.distance_to(b); mv={a=a,b=b,p=a,d=Vector2.ZERO,hw=48.0,l=L,t=0.0}; room.movers.append(mv)
+	var ln:=Node2D.new(); ln.z_index=-3; add_child(ln); ln.draw.connect(func():
+		var q:=b-a; var n:=q.normalized().orthogonal()*3.0; var c:=Color(.02,.024,.04,.85); var hi:=Color(.80,.68,.42,.30)
+		for s in [-1,1]: ln.draw_line(n*s+Vector2(0,10),q+n*s+Vector2(0,10),c,2.4,true)
+		for i in int(L/16)+1: ln.draw_circle(q*(i*16.0/L)+Vector2(0,10),1.5,hi)
+		for z in [Vector2.ZERO,q]: ln.draw_circle(z+Vector2(0,10),7,c); ln.draw_arc(z+Vector2(0,10),7,0,TAU,20,hi,1.6,true))
+func _slide(dt:float,_pl)->void:
+	var hold:=.7; var go:float=mv.l/105.0+.5; mv.t=fposmod(mv.t+dt,(hold+go)*2); var u:float=mv.t; var k:=0.0
+	if u<hold: k=0.0
+	elif u<hold+go: k=smoothstep(0.0,1.0,(u-hold)/go)*.5+(u-hold)/go*.5
+	elif u<hold*2+go: k=1.0
+	else: k=1.0-(smoothstep(0.0,1.0,(u-hold*2-go)/go)*.5+(u-hold*2-go)/go*.5)
+	var p:Vector2=mv.a.lerp(mv.b,k); mv.d=p-mv.p; mv.p=p; spr.position=p-position+Vector2(0,9)
 func use()->void: G.m.story.use(self)
 # ---- 천구 장치: 원판 셋. 해=달=교점이 한 줄에 서면(그믐) 풀린다
 var dial:=[0,0,0]; var show_:=[0.0,0.0,0.0]; var levers:=[]; var done:=false

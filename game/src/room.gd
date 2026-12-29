@@ -1,6 +1,7 @@
 class_name Room extends Node2D
 ## 방 하나: 칸 데이터, 충돌 성질, 지형·소품 그리기, 들어 있는 것들
 const S:=24.0
+var movers:=[]
 const SOLID:=1; const ONEWAY:=2; const CLIMB:=4; const SPIKE:=8; const WATER:=16; const GAS:=32; const BRK:=64; const CRUMB:=128
 var d:={}; var id:=""; var w:=0; var h:=0; var g:=PackedByteArray(); var fl:=PackedByteArray(); var region:=""; var mix:=""
 var edges:Node2D; var special:Node2D; var terr:Sprite2D; var sdfi:Image; var ents:Node2D; var foes:Node2D; var over:Node2D

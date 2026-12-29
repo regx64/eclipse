@@ -24,7 +24,7 @@ func tex(p:String)->Texture2D:
 	if not _tex.has(p): _tex[p]=load("res://art/"+p)
 	return _tex[p]
 func fresh()->Dictionary:
-	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},em=0,charms=[],worn=[],knots=3,glass=0,time=0.0,deaths=0,notes=[],ver=5}
+	return {ab=0,maxhp=5,hp=5,atk=0,coins=0,flags={},seen={},taken={},shop={},room="V01",x=0.0,y=0.0,lost={},em=0,charms=[],worn=[],knots=3,glass=0,time=0.0,deaths=0,notes=[],pins=[],ver=5}
 ## 부적: [이름, 매듭 칸, 하는 일, 뒷이야기]
 const CHARM:={
 wick=["마른 심지",1,"적을 때릴 때 불씨가 더 많이 모인다.","등불 가게 뒤란에 묶음으로 버려져 있던 것."],
@@ -117,7 +117,7 @@ func apply_opt()->void:
 		var m:=DisplayServer.WINDOW_MODE_FULLSCREEN if opt.full else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode()!=m: DisplayServer.window_set_mode(m)
 # ---- 조작
-const VER:="1.0판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
+const VER:="1.1판"   # 첫 화면 구석에 보인다. 새로 올릴 때마다 올린다
 ## 두 가지 자판 배치. 0 = 화살표식(할로우 나이트와 같다), 1 = WASD식
 const KSET:=[
 	{left=[KEY_LEFT],right=[KEY_RIGHT],up=[KEY_UP],down=[KEY_DOWN],jump=[KEY_Z,KEY_SPACE],swing=[KEY_X,KEY_J],thrust=[KEY_A,KEY_V],dodge=[KEY_C,KEY_SHIFT,KEY_L],heal=[KEY_S,KEY_D,KEY_Q],use=[KEY_E,KEY_ENTER],map=[KEY_TAB,KEY_M],pause=[KEY_ESCAPE,KEY_P]},

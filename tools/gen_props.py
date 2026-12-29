@@ -288,6 +288,11 @@ def c_star(k):
 @prop(36,58)
 def c_bar(k):
     _ch(k); q=[(-13,-32),(13,-32),(13,-4),(-13,-4)]; k.fill(q,'6a6250'); k.fill([(-13,-32),(-2,-32),(-5,-4),(-13,-4)],'a0967c',.8); k.outline(q,2.6,K); k.fill(ell(0,-21,4.6,4.6),K); k.fill([(-2,-20),(2,-20),(4,-9),(-4,-9)],K); k.fill(ell(0,-21,2.2,2.2),'ffc868'); [k.fill(ell(x,y,1.5,1.5),GD) for x in(-9.6,9.6) for y in(-28.6,-7.4)]
+@prop(100,30,'wall')
+def mover(k):
+    p=P(); q=[(-48,-9),(48,-9),(45,-1),(-45,-1)]; k.fill(q,p['f2']); k.outline(q,2.4,K); k.line([(-46,-8),(46,-8)],2.4,HI,.9,.9,.9); [k.line([(x,-6),(x-2,-2)],1.3,HI,.35) for x in range(-36,40,12)]
+    u=spline([(-34,-1),(-20,8),(0,11),(20,8),(34,-1)],n=8); k.fill(u,p['f']); k.outline(u,2.2,K); k.line(spline([(-29,1),(-16,6),(-9,7)]),1.3,HI,.6,.4,.4); k.line(spline([(29,1),(16,6),(9,7)]),1.3,HI,.6,.4,.4)
+    k.fill(ell(0,2,6.4,6.4),K); k.line(ell(0,2,4.8,4.8,16),1.4,AMB,.9,1,1); k.fill(ell(0,2,1.8,1.8),AMB); [k.fill(ell(x,-4.6,1.6,1.6),AMB,.9) for x in(-42,42)]
 def one(n):
     f,w,h,an,regs,big,pl=PR[n]; use(pl); W,H=w+2*PAD,h+2*PAD; k=Ink(W,H,sum(map(ord,n)),SC); ty=H-PAD if an=='floor' else PAD if an=='ceil' else H/2; k.c.translate(W/2,ty); g0=k.glow; k.glow=lambda x,y,r,*a,**kw:g0(x,y,max(6,min(r,W/2-abs(x),y+ty,H-y-ty)),*a,**kw); f(k); put(k.img(),f'{G}/art/props/{n}.webp',90)
 if __name__=='__main__' and len(sys.argv)>2:      # 이름을 주면 그것만 다시 그린다

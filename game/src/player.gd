@@ -61,6 +61,7 @@ func _physics_process(dt:float)->void:
 	was_g=ground
 	if tc&8 and not G.m.busy:
 		if act=="pogo" and not bounced and act_t<=.19: _bounce(); Snd.play("clank",.55,1.5)      # 늦게 눌러도 찍은 것으로 친다
+		elif act=="pogo" and bounced and vel.y<0: pass      # 튀어서 빠져나가는 중이다
 		else: _spike()
 	elif ground and not (tc&56) and not (at(-hw,-6)&8 or at(hw,-6)&8) and _firm(-hw+2) and _firm(hw-2): safe=position
 	_attack(dt,fr,ay)

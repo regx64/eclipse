@@ -21,6 +21,9 @@ REWARD=dict(V14='c_wick',L07='c_shell',L03='c_wrist',L29='c_sulfur',F25='c_lead'
  V03='glass',L21='glass',F03='glass',F26='glass',R05='glass',W02='glass',W22='glass',O12='glass',A08='glass', L12='knot',F11='knot',R12='knot',A11='knot')
 # 눈으로만, 허파로만 열리는 방
 VAULT=dict(L24=('eye','glass'),F19=('eye','c_glasses'),R06=('eye','hp'),O04=('eye','glass'),A04=('eye','knot'),F24=('gas','hp'),L25=('gas','glass'),W12=('gas','atk'),A02=('gas','c_ash'),R15=('gas','knot'))
+# 솜씨로만 건너는 굴: pogo=가시를 내려찍으며 건넌다, lift=움직이는 발판을 갈아탄다
+TRIAL=dict(V08=('pogo','glass'),L13=('pogo','hp'),F06=('pogo','glass'),W09=('pogo','knot'),O10=('pogo','atk'),A10=('pogo','glass'),
+ F14=('lift','glass'),F29=('lift','hp'),R13=('lift','knot'),R11=('lift','coin'),O05=('lift','coin'),A13=('lift','coin'))
 FOES=dict(village=['neighbor','roofbird'],lantern=['wick','moth','drunk'],factory=['stoker','gauge','moth'],rail=['conductor','runner'],water=['drowned','eel'],observatory=['watcher','clerk'],altar=['mourner','guard'],moon=['redone','redbat'])
 # 1.0판에 더한 적. 원래 적의 자리 셋 중 하나를 바꿔 앉힌다(자리와 다른 물건은 그대로 둔다)
 NEWFOE=dict(village='scare',lantern='parasol',factory='hopper',rail='sigman',water='bloat',observatory='starrer',altar='bellman',moon='split')
@@ -52,9 +55,9 @@ def holes(s,o,far,r):
         if c: break
     return c
 def vault(s,o,kind,item,far,r):
-    """숨은 벽 너머 보이지 않는 발판 길(eye), 또는 독한 공기가 찬 긴 굴(gas)"""
-    g=k15(s); c=[]; dn=6 if kind=='eye' else 0
-    for LN in(30,26,22,18):
+    """숨은 벽 너머 보이지 않는 발판 길(eye), 독한 공기가 찬 긴 굴(gas), 가시를 내려찍어 건너는 길(pogo), 움직이는 발판 길(lift)"""
+    g=k15(s); c=[]; dn=dict(eye=6,pogo=3,lift=6).get(kind,0)
+    for LN in dict(pogo=(38,34,30,27),lift=(44,40,36,32)).get(kind,(30,26,22,18)):
         for a,b,y in spots(s,o,3,4):
             for sd in(1,-1):
                 for k in(0,1):
@@ -70,10 +73,36 @@ def vault(s,o,kind,item,far,r):
     if kind=='eye':
         box(0,2,y-3,y,ILLU); box(7,LN-6,y+1,y+dn,AIR); box(7,LN-6,y+dn,y+dn,SPIKE); n=max(1,round((LN-13)/6.5)); w=(LN-12)/n
         for i in range(n): m=int(round(7+w*(i+.5))); box(m-1,m+1,y-(i%2)*2,y-(i%2)*2,HIDDEN)
+    elif kind in('pogo','lift'):
+        box(0,2,y-3,y,AIR); box(7,LN-6,y+1,y+dn,AIR); box(7,LN-6,y+dn,y+dn,SPIKE)
+        if kind=='lift':
+            h=(7+LN-6)/2; mv=lambda p,q:dict(t='mover',x=int(X(round(p)))-1,y=int(y),x2=int(X(round(q)))-1,y2=int(y))
+            s.more=[mv(9.5,h-1.5),mv(LN-8.5,h+2.5)]
     else:
         box(0,2,y-3,y,AIR); a,b=sorted((X(4),X(LN))); s.g[y-7:y+1,a:b+1]=GAS
         for j,i in enumerate(range(9,LN-5,7)): h=2+j%2; box(i,i+1,y-h,y,SOLID)
     return dict(t='secret',k=item,x=int(X(LN-3)),y=int(y),gate=kind)
+def lifts(s,o,r,n):
+    """원래도 오르내릴 수 있는 턱 옆에 오르내리는 발판을 단다. 새로 닿는 자리가 하나라도 생기면 달지 않는다"""
+    g=k15(s); c=[]; O=None; out=[]
+    for a,b,y in spots(s,o,5,4):
+        for sd in(1,-1):
+            x=b+1 if sd>0 else a-3      # 발판 네 칸 가운데 왼쪽에서 둘째 칸
+            if x<4 or x+5>s.W-3 or y<8: continue
+            col=slice(x-1,x+3); q=y
+            if not (g[y-5:y+1,col]==AIR).all(): continue
+            while q<s.H-3 and (g[q+1,col]==AIR).all(): q+=1
+            if not 8<=q-y<=26 or not (g[q+1,col]==SOLID).all() or (s.g[y-5:q+1,col]&(WATER|GAS)).any() or s.lock[y-4:q+2,col].any(): continue
+            if any(abs(e['x']-x)<7 and y-6<e['y']<q+3 for e in s.ents if e['t']!='foe'): continue
+            c.append((-(q-y)+r.rand()*6,x,y,q,sd))
+    for _,x,y,q,sd in sorted(c):
+        if len(out)>=n: break
+        if any(abs(m['x']-x)<16 and abs(m['y']-y)<16 for m in out): continue
+        if O is None: O=[s.reach(e,ab) for ab in(s.ab,s.ab|1) for e in s.ex]
+        sv=s.g; s.g=s.g.copy(); s.g[y+1:q+1:2,x-1:x+3]=ONEWAY; N=[s.reach(e,ab) for ab in(s.ab,s.ab|1) for e in s.ex]; s.g=sv
+        w=np.ones(s.g.shape,bool); w[y-9:q+2,x-3:x+5]=False
+        if all(not((n_&2)&~(o_&2)&w).any() for n_,o_ in zip(N,O)): out.append(dict(t='mover',x=int(x),y=int(q),x2=int(x),y2=int(y)))
+    return out
 def roomy(s):
     """비밀 방이 있어야 하는 방에 팔 자리가 있는가"""
     if s.id not in SECRET: return True
@@ -215,6 +244,12 @@ def fill(s):
         c=[e for e in s.ents if e['t']=='secret' and e['k']=='coin']
         if c: max(c,key=lambda e:(e['gate']!='',min(abs(e['x']-a)+abs(e['y']-b) for a,b in ek)))['k']=REWARD[s.id]
         else: print('바꿀 것 없음',s.id)
+    if s.id in TRIAL:
+        kind,item=TRIAL[s.id]; keep=[(e['x'],e['y']) for e in s.ents]; s.more=[]
+        v=vault(s,o,kind,item,lambda x,y:far(x,y,6,ek) and all(abs(x-a)+abs(y-b)>=5 for a,b in keep),np.random.RandomState(IDX[s.id]))
+        if v: s.ents+=[v]+s.more
+        else: print('굴 자리없음',s.id,kind)
+    if s.reg in('factory','rail','observatory','altar') and s.id not in QUIET and IDX[s.id]%5<2: s.ents+=lifts(s,o,np.random.RandomState(IDX[s.id]),1)
     s.reachmap=o; return s
 C3=CLAW|LEGS|EYE; BOSSROOM={'L23','F23','W15','A12','M01','O01','R01'}
 def top(s,x): 
